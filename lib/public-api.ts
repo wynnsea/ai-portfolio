@@ -113,6 +113,29 @@ type SettingsRow = {
   features: SiteSettings["features"];
 };
 
+const DEFAULT_PROJECT_GALLERIES: Record<string, string[]> = {
+  "minori-ai-rcr": [
+    "/images/projects/minori-ai-rcr-asisten.webp",
+    "/images/projects/minori-ai-rcr-grading.webp",
+  ],
+  "wynnsea-agent": [
+    "/images/projects/wynnsea-agent-chat.webp",
+    "/images/projects/wynnsea-agent-diff.webp",
+  ],
+  "wynnsea-smart-home": [
+    "/images/projects/smart-home-stats.webp",
+    "/images/projects/smart-home-control.webp",
+  ],
+  "study-buddy": [
+    "/images/projects/study-buddy-tutor.webp",
+    "/images/projects/study-buddy-focus.webp",
+  ],
+  "warga-digital": [
+    "/images/projects/warga-digital-warga.webp",
+    "/images/projects/warga-digital-surat.webp",
+  ],
+};
+
 const toProject = (r: ProjectRow): Project => ({
   slug: r.slug,
   title: r.title,
@@ -133,11 +156,7 @@ const toProject = (r: ProjectRow): Project => ({
   stack: r.stack ?? [],
   links: r.links ?? {},
   cover: r.cover_url ?? (r.slug === "minori-ai-rcr" ? "/images/projects/minori-ai-rcr.webp" : undefined),
-  gallery: r.gallery?.length
-    ? r.gallery
-    : r.slug === "minori-ai-rcr"
-      ? ["/images/projects/minori-ai-rcr-asisten.webp", "/images/projects/minori-ai-rcr-grading.webp"]
-      : [],
+  gallery: r.gallery?.length ? r.gallery : (DEFAULT_PROJECT_GALLERIES[r.slug] ?? []),
 });
 
 const toCertification = (r: CertificationRow): Certification => ({
