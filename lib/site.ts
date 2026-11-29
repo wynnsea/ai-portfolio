@@ -40,6 +40,7 @@ export const site = {
     { label: "Kegiatan", href: "#activities" },
     { label: "Blog", href: "#blog" },
     { label: "Job Match", href: "#job-match" },
+    { label: "Ekosistem", href: "#ecosystem" },
   ],
   socials: [
     { label: "GitHub", href: "https://github.com/wynnsea" },

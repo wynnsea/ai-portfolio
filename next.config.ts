@@ -8,7 +8,7 @@ const isDev = process.env.NODE_ENV !== "production";
 const supabaseWs = supabaseUrl?.replace(/^http/, "ws") ?? "";
 const turnstile = "https://challenges.cloudflare.com";
 // Admin → Shop shows template screenshots that live on the shop domain (e.g. /templates/a.webp)
-const shopUrl = (process.env.NEXT_PUBLIC_SHOP_URL || "https://shop.wynnsea.my.id").replace(/\/+$/, "");
+const shopUrl = (process.env.NEXT_PUBLIC_SHOP_URL || "https://templates.wynnsea.my.id").replace(/\/+$/, "");
 
 // CSP tanpa nonce: nonce butuh render dinamis dan tidak cocok dengan Partial Prerendering
 // (lihat node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md),

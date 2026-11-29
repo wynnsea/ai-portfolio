@@ -123,7 +123,7 @@ export function Navbar() {
           open ? "bg-white" : "bg-white/85"
         }`}
       >
-        <div className="flex min-w-0 items-center gap-8 xl:gap-10">
+        <div className="flex min-w-0 items-center gap-6 xl:gap-10">
           <Link
             href="/"
             onClick={go("#home")}
@@ -142,7 +142,7 @@ export function Navbar() {
             />
           </Link>
           {/* Menu lengkap hanya di layar lebar (≥1024px) agar 5 item muat tanpa terpotong */}
-          <ul className="hidden items-center gap-6 text-sm text-primary lg:flex xl:gap-8">
+          <ul className="hidden items-center gap-4 text-sm text-primary lg:flex xl:gap-8">
             {site.nav.map((item) => (
               <li key={item.href}>
                 <Link

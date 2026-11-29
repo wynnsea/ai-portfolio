@@ -1,0 +1,102 @@
+-- Proyek aplikasi mobile (Flutter) dari folder ~/Documents/flutter-project.
+-- Jalankan di Supabase Dashboard → SQL Editor. Aman dijalankan ulang (upsert berdasarkan slug).
+-- Cover ada di repo portfolio: public/images/projects/<slug>.webp
+-- Isi teks ditulis dari kode tiap aplikasi; silakan sesuaikan lewat Admin → Proyek.
+
+insert into public.projects
+  (slug, title, title_jp, kanji, tone, category, year, role, duration, summary, overview, challenge, approach, results, stack, links, cover_url, status)
+values
+(
+  'wynnsea-agent',
+  'Wynnsea Agent',
+  'コーディング助手',
+  '繋',
+  'dark',
+  'Mobile App · AI Coding',
+  '2026',
+  'Mobile & Backend Developer',
+  '',
+  'Aplikasi HP untuk ngoding lewat prompt dan me-review git diff secara langsung, tersambung ke PC lewat WynnDiff Bridge.',
+  'Wynnsea Agent (WynnDiff) adalah aplikasi mobile untuk remote coding. Dari HP, saya bisa mengirim prompt ke AI, memantau sesi kerja, membuka daftar repository di PC, dan me-review perubahan kode dalam bentuk git diff. Aplikasinya tersambung ke WynnDiff Bridge, server kecil berbahasa Go yang berjalan di PC dan diakses lewat jaringan Tailscale.',
+  'Ngoding biasanya harus di depan laptop. Saya ingin bisa memberi instruksi ke AI dan mengecek hasilnya dari HP, tapi perubahan kode tetap harus bisa dibaca dengan jelas sebelum disimpan, dan koneksi ke PC harus aman tanpa membuka port ke internet.',
+  '["Merancang UI/UX mobile dengan Clean Architecture dan Riverpod: dashboard sesi, daftar repository, log, pengaturan host, dan halaman Git Diff Review.","Membuat avatar AI dengan beberapa ekspresi yang berubah sesuai status sesi.","Membangun WynnDiff Bridge dengan Go tanpa dependensi luar sebagai penghubung aplikasi dengan repository di PC.","Menyambungkan HP dan PC lewat Tailscale supaya bridge hanya bisa diakses perangkat milik sendiri."]'::jsonb,
+  '[{"value":"HP → PC","label":"Prompt dari HP, kode dikerjakan di PC"},{"value":"Git diff","label":"Review perubahan sebelum disimpan"},{"value":"Go","label":"Bridge ringan tanpa dependensi luar"}]'::jsonb,
+  array['Flutter', 'Riverpod', 'Go', 'Tailscale', 'OpenRouter']::text[],
+  '{"source":"https://github.com/wynnsea/wynndiff-bridge"}'::jsonb,
+  '/images/projects/wynnsea-agent.webp',
+  'Terbit'
+),
+(
+  'wynnsea-smart-home',
+  'Wynnsea Smart Home',
+  'スマートホーム',
+  '家',
+  'mid',
+  'Mobile App · Smart Home',
+  '2026',
+  'Mobile Developer',
+  '',
+  'Aplikasi kontrol rumah pintar: nyalakan perangkat per ruangan, pantau pemakaian energi, dan buka aplikasi dengan sidik jari.',
+  'Wynnsea Smart Home adalah aplikasi untuk mengatur perangkat di rumah dari satu tempat. Perangkat dikelompokkan per ruangan (ruang tamu, kamar tidur, dapur, dan lainnya) dan bisa dinyalakan atau dimatikan langsung dari kartunya. Ada ringkasan pemakaian energi harian, statistik, notifikasi, dan layar kunci dengan sidik jari.',
+  'Aplikasi rumah pintar sering terasa rumit karena terlalu banyak tombol. Tantangannya adalah membuat tampilan yang tetap tenang dan mudah dipahami, sambil menampilkan status banyak perangkat dan pemakaian energi sekaligus.',
+  '["Menyusun aplikasi dengan Clean Architecture, BLoC, dan get_it supaya sumber data perangkat mudah diganti ke API sungguhan.","Mendesain kartu perangkat per ruangan dengan tombol nyala/mati dan status yang langsung berubah.","Membuat kartu pemakaian energi dan halaman statistik.","Menambahkan animasi ringan dan tampilan liquid glass agar terasa halus saat dipakai."]'::jsonb,
+  '[{"value":"Per ruangan","label":"Perangkat dikelompokkan sesuai lokasi"},{"value":"Energi","label":"Ringkasan pemakaian harian"},{"value":"BLoC","label":"Arsitektur siap disambung ke IoT"}]'::jsonb,
+  array['Flutter', 'BLoC', 'get_it', 'Clean Architecture']::text[],
+  '{}'::jsonb,
+  '/images/projects/smart-home.webp',
+  'Terbit'
+),
+(
+  'study-buddy',
+  'Study Buddy',
+  '勉強仲間',
+  '学',
+  'light',
+  'Mobile App · Produktivitas Belajar',
+  '2026',
+  'Mobile Developer',
+  '',
+  'Teman belajar di HP: jalur belajar harian, daftar tugas dengan grafik mingguan, alat fokus, dan AI tutor.',
+  'Study Buddy membantu pelajar mengatur hari belajarnya. Halaman utama menampilkan progres hari ini dan jalur belajar harian, ada daftar tugas dengan grafik perkembangan mingguan, alat fokus dengan preset waktu, serta pintu masuk ke AI tutor untuk tanya jawab dan kuis.',
+  'Aplikasi belajar sering gagal karena penggunanya cepat bosan atau bingung harus mulai dari mana. Saya ingin tampilan yang menenangkan dan langsung menunjukkan langkah berikutnya, bukan sekadar daftar fitur.',
+  '["Membangun fitur dengan Clean Architecture per modul: tugas, alat fokus, dan profil.","Membuat jalur belajar harian dan kartu progres yang menunjukkan langkah berikutnya.","Menambahkan daftar tugas dengan lembar tambah/detail tugas dan grafik insight mingguan.","Mendesain tema liquid glass dengan latar langit dan orb animasi."]'::jsonb,
+  '[{"value":"Harian","label":"Jalur belajar dan progres hari ini"},{"value":"Fokus","label":"Preset waktu belajar"},{"value":"AI tutor","label":"Tanya jawab dan kuis"}]'::jsonb,
+  array['Flutter', 'Clean Architecture', 'Material 3']::text[],
+  '{}'::jsonb,
+  '/images/projects/study-buddy.webp',
+  'Terbit'
+),
+(
+  'warga-digital',
+  'Warga Digital',
+  '住民管理',
+  '民',
+  'dark',
+  'Mobile App · Administrasi RT/RW',
+  '2026',
+  'Mobile Developer',
+  '',
+  'Aplikasi pengurus RT/RW untuk mencatat data warga, kartu keluarga, iuran, dan kegiatan tanpa buku tulis.',
+  'Warga Digital dipakai pengurus RT/RW untuk mengelola data warga dari HP. Pengurus bisa menambah, mengubah, dan mencari warga berdasarkan nama atau NIK, melihat kartu keluarga, mencatat tagihan iuran, membuat surat pengantar, dan mengirim notifikasi kegiatan seperti kerja bakti.',
+  'Banyak RT/RW masih mencatat warga dan iuran di buku tulis, sehingga data sulit dicari dan mudah hilang. Aplikasinya harus sederhana untuk pengurus yang tidak terbiasa dengan aplikasi rumit.',
+  '["Menyusun modul warga, iuran, notifikasi, dan autentikasi dengan Clean Architecture dan BLoC.","Membuat pencarian warga berdasarkan nama atau NIK serta form tambah dan ubah data warga.","Menampilkan kartu keluarga, tagihan iuran, dan kegiatan mendatang di beranda.","Mendesain halaman masuk pengurus dengan opsi sidik jari."]'::jsonb,
+  '[{"value":"4 modul","label":"Warga, kartu keluarga, iuran, notifikasi"},{"value":"NIK","label":"Pencarian warga cepat"},{"value":"Tanpa buku","label":"Pencatatan pindah ke HP"}]'::jsonb,
+  array['Flutter', 'BLoC', 'get_it', 'Equatable']::text[],
+  '{}'::jsonb,
+  '/images/projects/warga-digital.webp',
+  'Terbit'
+)
+on conflict (slug) do update set
+  title = excluded.title,
+  title_jp = excluded.title_jp,
+  kanji = excluded.kanji,
+  category = excluded.category,
+  summary = excluded.summary,
+  overview = excluded.overview,
+  challenge = excluded.challenge,
+  approach = excluded.approach,
+  results = excluded.results,
+  stack = excluded.stack,
+  links = excluded.links,
+  cover_url = excluded.cover_url,
+  status = excluded.status;

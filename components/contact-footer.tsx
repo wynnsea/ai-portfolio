@@ -7,7 +7,8 @@ import { ContactForm } from "@/components/contact-form";
 export function ContactFooter({ settings }: { settings: SiteSettings }) {
   return (
     <footer id="contact" className="relative overflow-hidden bg-primary py-28 text-white md:py-40">
-      <Wave from="white" />
+      {/* Section di atasnya sekarang Ekosistem (latar tertiary) */}
+      <Wave from="tertiary" />
       <Parallax offset={-80} className="pointer-events-none absolute bottom-0 left-0 right-0 select-none">
         <p aria-hidden className="whitespace-nowrap text-[22vw] font-semibold leading-none tracking-[-0.06em] text-white/[0.04]">
           Let&apos;s talk

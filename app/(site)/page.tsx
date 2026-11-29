@@ -7,6 +7,7 @@ import { CertificationsSection } from "@/components/certifications/certification
 import { ActivitiesSection } from "@/components/activities/activities-section";
 import { BlogSection } from "@/components/blog/blog-section";
 import { JobMatchSection } from "@/components/ai/job-match-section";
+import { EcosystemSection } from "@/components/ecosystem-section";
 import { ContactFooter } from "@/components/contact-footer";
 import { getPublicActivities, getPublicCertifications, getPublicPosts, getPublicProjects, getPublicSettings } from "@/lib/public-api";
 
@@ -30,6 +31,7 @@ async function HomeContent() {
         <ActivitiesSection activities={activities} />
         <BlogSection posts={posts} />
         <JobMatchSection />
+        <EcosystemSection />
       </main>
       <ContactFooter settings={settings} />
     </>

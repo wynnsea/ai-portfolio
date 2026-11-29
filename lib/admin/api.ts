@@ -104,7 +104,7 @@ const resources: Record<Resource, ResourceConfig> = {
     search: ["name", "email", "subject"],
     fields: ["status"],
   },
-  // --- Wynnsea Shop (shop.wynnsea.my.id), database yang sama ---
+  // --- Wynnsea Templates (templates.wynnsea.my.id), database yang sama ---
   "shop-template": {
     table: "shop_templates",
     search: ["title", "category", "summary"],

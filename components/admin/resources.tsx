@@ -5,7 +5,7 @@
 import { CrudPage } from "@/components/admin/crud-page";
 
 // Gambar template yang disimpan sebagai path shop (mis. /templates/a.jpg) dipratinjau dari domain shop
-const SHOP_URL = process.env.NEXT_PUBLIC_SHOP_URL || "https://shop.wynnsea.my.id";
+const SHOP_URL = process.env.NEXT_PUBLIC_SHOP_URL || "https://templates.wynnsea.my.id";
 
 export function ShopTemplateTable() {
   return (
