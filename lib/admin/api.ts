@@ -76,8 +76,8 @@ const resources: Record<Resource, ResourceConfig> = {
     table: "projects",
     search: ["title", "category", "role"],
     fields: [
-      "title", "titleJp", "kanji", "tone", "category", "year", "role", "duration", "status", "stack",
-      "coverUrl", "summary", "overview", "challenge", "approach", "results", "demoUrl", "sourceUrl",
+      "title", "titleJp", "kanji", "tone", "category", "scope", "stage", "year", "role", "duration", "status", "stack",
+      "coverUrl", "gallery", "summary", "overview", "challenge", "approach", "results", "demoUrl", "sourceUrl",
     ],
     slug: true,
   },
@@ -125,6 +125,7 @@ const resources: Record<Resource, ResourceConfig> = {
 
 /** Kolom array → teks di form admin, dengan pemisahnya */
 const ARRAY_FIELDS: Record<string, ", " | "\n"> = {
+  gallery: "\n",
   techStack: ", ",
   features: "\n",
   screenshots: "\n",

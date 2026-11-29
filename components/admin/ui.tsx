@@ -57,6 +57,10 @@ const badgeTones: Record<string, string> = {
   Dibaca: "bg-ad-soft text-ad-deep ring-ad-line",
   Baru: "bg-rose-50 text-rose-600 ring-rose-200",
   Arsip: "bg-slate-100 text-slate-600 ring-slate-200",
+  Profesional: "bg-ad-soft text-ad-deep ring-ad-line",
+  Personal: "bg-white text-ad-muted ring-ad-line",
+  Live: "bg-emerald-50 text-emerald-700 ring-emerald-200",
+  Development: "bg-amber-50 text-amber-700 ring-amber-200",
 };
 
 export function Badge({ children }: { children: string }) {

@@ -5,7 +5,7 @@
 import type { Activity } from "@/lib/activities";
 import type { Certification } from "@/lib/certifications";
 import type { Post, PostBlock } from "@/lib/posts";
-import type { CoverTone, Project } from "@/lib/projects";
+import { resolveProjectScope, resolveProjectStage, type CoverTone, type Project, type ProjectScope, type ProjectStage } from "@/lib/projects";
 import { getPublicClient } from "@/lib/supabase/client";
 
 export type SiteSettings = {
@@ -33,6 +33,9 @@ type ProjectRow = {
   title_jp: string;
   kanji: string;
   tone: CoverTone;
+  // Kolom scope & stage dari migration (bisa belum ada kalau migration belum dijalankan)
+  scope?: ProjectScope | null;
+  stage?: ProjectStage | null;
   category: string;
   year: string;
   role: string;
@@ -45,6 +48,8 @@ type ProjectRow = {
   stack: string[];
   links: Project["links"];
   cover_url: string | null;
+  // Kolom gallery dari migration project_gallery (bisa belum ada kalau migration belum dijalankan)
+  gallery?: string[] | null;
 };
 
 type CertificationRow = {
@@ -114,6 +119,8 @@ const toProject = (r: ProjectRow): Project => ({
   titleJp: r.title_jp,
   kanji: r.kanji,
   tone: r.tone,
+  scope: resolveProjectScope(r.slug, r.scope),
+  stage: resolveProjectStage(r.slug, r.stage),
   category: r.category,
   year: r.year,
   role: r.role,
@@ -125,7 +132,12 @@ const toProject = (r: ProjectRow): Project => ({
   results: r.results ?? [],
   stack: r.stack ?? [],
   links: r.links ?? {},
-  cover: r.cover_url ?? undefined,
+  cover: r.cover_url ?? (r.slug === "minori-ai-rcr" ? "/images/projects/minori-ai-rcr.webp" : undefined),
+  gallery: r.gallery?.length
+    ? r.gallery
+    : r.slug === "minori-ai-rcr"
+      ? ["/images/projects/minori-ai-rcr-asisten.webp", "/images/projects/minori-ai-rcr-grading.webp"]
+      : [],
 });
 
 const toCertification = (r: CertificationRow): Certification => ({

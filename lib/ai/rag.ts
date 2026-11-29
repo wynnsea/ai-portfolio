@@ -424,7 +424,7 @@ export function buildPortfolioDocuments(input: PortfolioKnowledgeInput = {}): Do
           `Daftar Proyek Portofolio ${ownerName} (Total ${projectList.length} proyek):`,
           ...projectList.map(
             (p, idx) =>
-              `${idx + 1}. ${p.title} (${p.category}, ${p.year}) — Peran: ${p.role} (${p.duration}). Ringkasan: ${p.summary} Tech Stack: ${p.stack.join(", ")}. Link halaman: /projects/${p.slug}`,
+              `${idx + 1}. ${p.title} (${p.scope}, ${p.stage}, ${p.category}, ${p.year}) — Peran: ${p.role} (${p.duration}). Ringkasan: ${p.summary} Tech Stack: ${p.stack.join(", ")}. Link halaman: /projects/${p.slug}`,
           ),
         ].join("\n"),
         metadata: {
@@ -446,6 +446,8 @@ export function buildPortfolioDocuments(input: PortfolioKnowledgeInput = {}): Do
         pageContent: [
           `Detail Proyek: ${p.title} (${p.titleJp})`,
           `Slug URL: /projects/${p.slug}`,
+          `Jenis: Proyek ${p.scope}`,
+          `Status rilis: ${p.stage}`,
           `Kategori: ${p.category} | Tahun: ${p.year}`,
           `Peran ${ownerName}: ${p.role} | Durasi Pengerjaan: ${p.duration}`,
           `Tech Stack: ${p.stack.join(", ")}`,
@@ -468,7 +470,7 @@ export function buildPortfolioDocuments(input: PortfolioKnowledgeInput = {}): Do
           actionLabel: `Buka ${p.title}`,
           searchType: "Project",
           slug: p.slug,
-          keywords: `${p.title} ${p.titleJp} ${p.category} ${p.role} ${p.stack.join(" ")} ${p.summary}`,
+          keywords: `${p.title} ${p.titleJp} ${p.scope} ${p.stage} ${p.category} ${p.role} ${p.stack.join(" ")} ${p.summary}`,
         },
       }),
     );

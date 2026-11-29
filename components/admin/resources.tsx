@@ -94,10 +94,12 @@ export function ProyekTable() {
       searchKeys={["title", "category", "stack"]}
       filter={{ key: "status", label: "Filter status", options: ["Terbit", "Draft", "Arsip"] }}
       columns={[
-        { key: "title", label: "Proyek", as: "main", subKey: "category", className: "w-[38%]" },
+        { key: "title", label: "Proyek", as: "main", subKey: "category", className: "w-[30%]" },
         { key: "role", label: "Peran" },
-        { key: "year", label: "Tahun", className: "w-24" },
-        { key: "status", label: "Status", as: "badge", className: "w-28" },
+        { key: "scope", label: "Jenis", as: "badge", className: "w-28" },
+        { key: "stage", label: "Rilis", as: "badge", className: "w-28" },
+        { key: "year", label: "Tahun", className: "w-20" },
+        { key: "status", label: "Status", as: "badge", className: "w-24" },
       ]}
       fields={[
         { name: "title", label: "Judul", required: true, placeholder: "mis. Minori AI RCR", full: true },
@@ -105,12 +107,15 @@ export function ProyekTable() {
         { name: "kanji", label: "Kanji cover", placeholder: "採" },
         { name: "tone", label: "Warna cover", type: "select", options: ["dark", "mid", "light"] },
         { name: "category", label: "Kategori", required: true, placeholder: "mis. AI Grading · Rekrutmen" },
+        { name: "scope", label: "Jenis proyek", type: "select", options: ["Personal", "Profesional"], hint: "Profesional untuk proyek kerja atau klien, Personal untuk proyek pribadi." },
+        { name: "stage", label: "Tahap rilis", type: "select", options: ["Development", "Live"], hint: "Live jika sudah bisa dipakai, Development jika masih dalam pengembangan." },
         { name: "year", label: "Tahun", required: true, placeholder: "2026" },
         { name: "role", label: "Peran", placeholder: "mis. Fullstack Developer" },
         { name: "duration", label: "Durasi", placeholder: "mis. 2 bulan" },
         { name: "status", label: "Status", type: "select", options: ["Draft", "Terbit", "Arsip"] },
         { name: "stack", label: "Tech stack", placeholder: "Laravel, React, MySQL", hint: "Pisahkan dengan koma", full: true },
         { name: "coverUrl", label: "Gambar cover", type: "image", hint: "Opsional. Upload gambar agar cover kanji di website diganti foto.", full: true },
+        { name: "gallery", label: "Galeri gambar", type: "images", hint: "Opsional. Upload beberapa gambar untuk section Galeri di halaman detail proyek.", full: true },
         { name: "summary", label: "Ringkasan", type: "textarea", required: true, placeholder: "Jelaskan singkat proyek ini...", full: true },
         { name: "overview", label: "Gambaran proyek", type: "textarea", full: true },
         { name: "challenge", label: "Tantangan", type: "textarea", full: true },

@@ -3,6 +3,8 @@
 // untuk mengganti cover kanji yang dibuat otomatis.
 
 export type CoverTone = "dark" | "mid" | "light";
+export type ProjectScope = "Profesional" | "Personal";
+export type ProjectStage = "Live" | "Development";
 
 export type Project = {
   slug: string;
@@ -10,6 +12,8 @@ export type Project = {
   titleJp: string;
   kanji: string;
   tone: CoverTone;
+  scope: ProjectScope;
+  stage: ProjectStage;
   category: string;
   year: string;
   role: string;
@@ -22,7 +26,18 @@ export type Project = {
   stack: string[];
   links: { demo?: string; source?: string };
   cover?: string;
+  gallery?: string[];
 };
+
+export function resolveProjectScope(slug: string, scope?: string | null): ProjectScope {
+  if (scope === "Profesional" || scope === "Personal") return scope;
+  return slug === "minori-ai-rcr" ? "Profesional" : "Personal";
+}
+
+export function resolveProjectStage(slug: string, stage?: string | null): ProjectStage {
+  if (stage === "Live" || stage === "Development") return stage;
+  return slug === "wynnsea-agent" || slug === "minori-ai-rcr" ? "Live" : "Development";
+}
 
 export const projects: Project[] = [
   {
@@ -31,6 +46,8 @@ export const projects: Project[] = [
     titleJp: "採用AIシステム",
     kanji: "採",
     tone: "dark",
+    scope: "Profesional",
+    stage: "Live",
     category: "AI Grading · Rekrutmen",
     year: "2026", // isi: pastikan tahunnya
     role: "Full-stack & AI Integration",
@@ -57,7 +74,12 @@ export const projects: Project[] = [
       },
     ],
     stack: ["Laravel", "React", "Integrasi LLM", "FastAPI", "MySQL"],
-    links: {}, 
+    links: {},
+    cover: "/images/projects/minori-ai-rcr.webp",
+    gallery: [
+      "/images/projects/minori-ai-rcr-asisten.webp",
+      "/images/projects/minori-ai-rcr-grading.webp",
+    ],
   },
 ];
 

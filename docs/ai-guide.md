@@ -232,7 +232,7 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 
 **Menambah proyek** (termasuk aplikasi Flutter)
 1. Cover 1600×1280 `.webp` di `public/images/projects/<slug>.webp`. Objek utama di tengah, supaya potongan 4:5, 3:4, 4:3, dan 16:10 tetap aman. Untuk aplikasi mobile: dua mockup HP di atas latar gradasi lembut.
-2. Buat migrasi upsert ke `public.projects` (contoh: `supabase/migrations/20261129000000_flutter_projects.sql`). Field: slug, title, title_jp, kanji, tone (`light` | `mid` | `dark`), category, year, role, summary, overview, challenge, approach (jsonb array string), results (jsonb array `{value,label}`), stack, links (`{demo, source}`), cover_url, status.
+2. Buat migrasi upsert ke `public.projects` (contoh: `supabase/migrations/20261129000000_flutter_projects.sql`). Field: slug, title, title_jp, kanji, tone (`light` | `mid` | `dark`), scope (`'Profesional'` | `'Personal'`), stage (`'Live'` | `'Development'`), category, year, role, summary, overview, challenge, approach (jsonb array string), results (jsonb array `{value,label}`), stack, links (`{demo, source}`), cover_url, gallery (`text[]` opsional), status.
 3. Atau tambahkan lewat Admin → Proyek. Isi teks harus berdasarkan kode proyek yang sebenarnya, jangan mengarang fitur.
 
 **Menambah produk ekosistem**: tambah satu objek di `lib/ecosystem.ts`, screenshot di `public/images/ecosystem/<id>.webp`, lalu atur span grid di `components/ecosystem-section.tsx`. Pastikan total span per baris = 12.
