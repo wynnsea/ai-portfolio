@@ -7,6 +7,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { Activity } from "@/lib/activities";
 import { ProjectCover } from "@/components/projects/project-cover";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -15,6 +17,8 @@ export function ActivityLightbox({ activity, index, onClose }: { activity: Activ
   const photos = activity.photos ?? [];
   const [slide, setSlide] = useState(0);
   const lenis = useLenis();
+  const { t: dict } = useI18n();
+  const t = dict.activities;
   const go = useCallback((dir: number) => setSlide((s) => (s + dir + photos.length) % photos.length), [photos.length]);
 
   useEffect(() => {
@@ -54,7 +58,7 @@ export function ActivityLightbox({ activity, index, onClose }: { activity: Activ
           {photos.length ? (
             <AnimatePresence mode="wait">
               <motion.div key={slide} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="absolute inset-0">
-                <Image src={photos[slide]} alt={`${activity.title}, foto ${slide + 1}`} fill sizes="(min-width: 1024px) 900px, 95vw" unoptimized className="object-contain" />
+                <Image src={photos[slide]} alt={fmt(t.photoAlt, { title: activity.title, n: slide + 1 })} fill sizes="(min-width: 1024px) 900px, 95vw" unoptimized className="object-contain" />
               </motion.div>
             </AnimatePresence>
           ) : (
@@ -63,10 +67,10 @@ export function ActivityLightbox({ activity, index, onClose }: { activity: Activ
 
           {photos.length > 1 && (
             <>
-              <button type="button" onClick={() => go(-1)} aria-label="Foto sebelumnya" className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
+              <button type="button" onClick={() => go(-1)} aria-label={t.prevPhoto} className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
                 ←
               </button>
-              <button type="button" onClick={() => go(1)} aria-label="Foto berikutnya" className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
+              <button type="button" onClick={() => go(1)} aria-label={t.nextPhoto} className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
                 →
               </button>
               <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
@@ -75,7 +79,7 @@ export function ActivityLightbox({ activity, index, onClose }: { activity: Activ
                     key={i}
                     type="button"
                     onClick={() => setSlide(i)}
-                    aria-label={`Foto ${i + 1}`}
+                    aria-label={fmt(t.photo, { n: i + 1 })}
                     className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-white" : "w-1.5 bg-white/60"}`}
                   />
                 ))}
@@ -93,7 +97,7 @@ export function ActivityLightbox({ activity, index, onClose }: { activity: Activ
             <p className="mt-2 text-sm leading-relaxed text-secondary">{activity.description}</p>
           </div>
           <button type="button" onClick={onClose} className="w-fit shrink-0 rounded-full bg-primary px-4 py-2 text-xs text-white">
-            Tutup
+            {dict.common.close}
           </button>
         </figcaption>
       </motion.figure>
@@ -122,6 +126,7 @@ export function ActivityCard({
   const close = useCallback(() => setOpen(false), []);
   const cover = activity.photos?.[0];
   const photoCount = activity.photos?.length ?? 0;
+  const { t } = useI18n();
 
   return (
     <div className="w-[clamp(15rem,30vw,26rem)] shrink-0" aria-hidden={duplicate || undefined}>
@@ -129,7 +134,7 @@ export function ActivityCard({
         type="button"
         onClick={() => setOpen(true)}
         tabIndex={duplicate ? -1 : undefined}
-        aria-label={`Lihat kegiatan ${activity.title}`}
+        aria-label={fmt(t.activities.viewAria, { title: activity.title })}
         className={`group block w-full cursor-zoom-in text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${tilt}`}
       >
         <div className="relative aspect-[3/2] overflow-hidden shadow-[0_24px_50px_-28px_rgba(42,86,119,0.45)]">
@@ -150,7 +155,7 @@ export function ActivityCard({
             </div>
           )}
           {photoCount > 1 && (
-            <span className="absolute bottom-3 right-3 rounded-full bg-primary/80 px-2.5 py-1 text-[10px] text-white">{photoCount} foto</span>
+            <span className="absolute bottom-3 right-3 rounded-full bg-primary/80 px-2.5 py-1 text-[10px] text-white">{fmt(t.activities.photos, { n: photoCount })}</span>
           )}
         </div>
         <p className="mt-4 truncate text-xs text-secondary">

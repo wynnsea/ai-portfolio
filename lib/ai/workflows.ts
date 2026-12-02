@@ -1,4 +1,6 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { languageInstruction } from "@/lib/ai/language";
+import type { Locale } from "@/lib/i18n/config";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import type { Project } from "@/lib/projects";
@@ -35,6 +37,7 @@ const ExplainGraphAnnotation = Annotation.Root({
   ragContext: Annotation<string>(),
   generatedText: Annotation<string | null>(),
   finalText: Annotation<string>(),
+  language: Annotation<Locale>(),
 });
 
 type ExplainState = typeof ExplainGraphAnnotation.State;
@@ -95,7 +98,7 @@ ${state.ragContext}
   const res = await invokeStructuredWithFallback({
     schema: explainSchema,
     schemaName: "ProjectExplanation",
-    messages: [new SystemMessage(systemPrompt), new HumanMessage(userPrompt)],
+    messages: [new SystemMessage(systemPrompt + languageInstruction(state.language ?? "id")), new HumanMessage(userPrompt)],
     temperature: 0.35,
   });
 
@@ -126,8 +129,9 @@ export async function runProjectExplainGraph(
   project: Project,
   level: ExplainLevel,
   ownerName = "Wayan",
+  lang: Locale = "id",
 ): Promise<string> {
-  const cacheKey = `${project.slug}:${level}:${project.summary.length}:${ownerName}`;
+  const cacheKey = `${lang}:${project.slug}:${level}:${project.summary.length}:${ownerName}`;
   const cached = explainCache.get(cacheKey);
   if (cached) return cached;
 
@@ -138,6 +142,7 @@ export async function runProjectExplainGraph(
     ragContext: "",
     generatedText: null,
     finalText: "",
+    language: lang,
   });
 
   if (result.generatedText) {
@@ -162,6 +167,7 @@ const TldrGraphAnnotation = Annotation.Root({
   articleBody: Annotation<string>(),
   generatedPoints: Annotation<string[] | null>(),
   finalPoints: Annotation<string[]>(),
+  language: Annotation<Locale>(),
 });
 
 type TldrState = typeof TldrGraphAnnotation.State;
@@ -203,7 +209,7 @@ ${articleBody}
   const res = await invokeStructuredWithFallback({
     schema: tldrSchema,
     schemaName: "BlogTldrSummary",
-    messages: [new SystemMessage(systemPrompt), new HumanMessage(userPrompt)],
+    messages: [new SystemMessage(systemPrompt + languageInstruction(state.language ?? "id")), new HumanMessage(userPrompt)],
     temperature: 0.25,
   });
 
@@ -227,8 +233,8 @@ const tldrCompiledGraph = new StateGraph(TldrGraphAnnotation)
   .addEdge("finalize", END)
   .compile();
 
-export async function runBlogTldrGraph(post: Post): Promise<string[]> {
-  const cacheKey = `${post.slug}:${post.date}:${post.content.length}`;
+export async function runBlogTldrGraph(post: Post, lang: Locale = "id"): Promise<string[]> {
+  const cacheKey = `${lang}:${post.slug}:${post.date}:${post.content.length}`;
   const cached = tldrCache.get(cacheKey);
   if (cached) return cached;
 
@@ -237,6 +243,7 @@ export async function runBlogTldrGraph(post: Post): Promise<string[]> {
     articleBody: "",
     generatedPoints: null,
     finalPoints: [],
+    language: lang,
   });
 
   if (result.generatedPoints) {

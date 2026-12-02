@@ -1,4 +1,6 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { languageInstruction } from "@/lib/ai/language";
+import type { Locale } from "@/lib/i18n/config";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { z } from "zod";
 import { getPortfolioVectorStore, type PortfolioKnowledgeInput } from "@/lib/ai/rag";
@@ -39,6 +41,7 @@ const SeaGraphAnnotation = Annotation.Root({
   allowedActions: Annotation<{ href: string; label: string }[]>(),
   rawResult: Annotation<z.infer<typeof seaStructuredSchema> | null>(),
   finalReply: Annotation<SeaReply>(),
+  language: Annotation<Locale>(),
 });
 
 type SeaGraphState = typeof SeaGraphAnnotation.State;
@@ -175,7 +178,7 @@ ${state.question}
   const res = await invokeStructuredWithFallback({
     schema: seaStructuredSchema,
     schemaName: "SeaAiRagResponse",
-    messages: [new SystemMessage(systemPrompt), new HumanMessage(userPrompt)],
+    messages: [new SystemMessage(systemPrompt + languageInstruction(state.language ?? "id")), new HumanMessage(userPrompt)],
     temperature: 0.35,
   });
 
@@ -232,6 +235,7 @@ export async function runSeaRagAgent(params: {
   message: string;
   history?: ChatTurn[];
   knowledgeInput?: PortfolioKnowledgeInput;
+  lang?: Locale;
 }): Promise<SeaReply> {
   const result = await seaCompiledGraph.invoke({
     question: params.message,
@@ -242,6 +246,7 @@ export async function runSeaRagAgent(params: {
     allowedActions: [],
     rawResult: null,
     finalReply: { reply: "" },
+    language: params.lang ?? "id",
   });
 
   return result.finalReply;

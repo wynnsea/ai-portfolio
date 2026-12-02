@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SAMPLE_JOBS, type SampleJob } from "@/lib/ai/samples";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -14,13 +15,14 @@ const groups = [...new Set(SAMPLE_JOBS.map((j) => j.group))];
 export function SampleJobPicker({
   onPick,
   className = "text-sm text-secondary underline-offset-4 hover:text-primary hover:underline",
-  children = "Pakai contoh lowongan",
+  children,
 }: {
   onPick: (job: SampleJob) => void;
   className?: string;
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const { t } = useI18n();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [mobile, setMobile] = useState(false);
@@ -75,7 +77,7 @@ export function SampleJobPicker({
         aria-controls="sample-job-picker"
         className={className}
       >
-        {children}
+        {children ?? t.jobMatch.pickExample}
       </button>
 
       {typeof document !== "undefined" &&
@@ -86,7 +88,7 @@ export function SampleJobPicker({
                 ref={popupRef}
                 id="sample-job-picker"
                 role="dialog"
-                aria-label="Pilih contoh lowongan"
+                aria-label={t.jobMatch.pickExampleAria}
                 data-lenis-prevent
                 initial={{ opacity: 0, y: 8, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}

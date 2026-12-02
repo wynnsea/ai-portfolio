@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { defaultLocale, hasLocale } from "@/lib/i18n/config";
 
 /**
  * Panel admin di subdomain (mis. admin.wynnsea.my.id), terpisah dari domain utama.
@@ -11,7 +12,14 @@ import { NextResponse, type NextRequest } from "next/server";
  * - Domain utama: /admin/* dibalas 404, tapi HANYA kalau env ADMIN_HOST diisi
  *   (tanda subdomain admin sudah disiapkan), supaya tidak terkunci dari admin sebelum itu.
  *   Deployment preview (*.vercel.app) tidak diblokir, jadi admin tetap bisa dites di sana.
+ * - Bahasa website publik (halaman ada di app/(site)/[lang]):
+ *     /, /projects/x      → ditulis ulang ke /id, /id/projects/x (Indonesia tanpa prefix)
+ *     /en/..., /ja/...    → diteruskan apa adanya
+ *     /id/...             → dialihkan ke versi tanpa prefix supaya tidak ada URL ganda
  */
+
+/** Path di root app/ yang bukan halaman berbahasa (jangan ditulis ulang ke /id) */
+const NON_LOCALIZED = ["/admin", "/opengraph-image", "/_admin-tidak-tersedia"];
 
 const isAdminHost = (host: string) => host.startsWith("admin.");
 
@@ -52,7 +60,21 @@ export function proxy(request: NextRequest) {
     return NextResponse.rewrite(url, { status: 404 });
   }
 
-  return NextResponse.next();
+  if (NON_LOCALIZED.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return NextResponse.next();
+  }
+
+  const first = pathname.split("/")[1];
+  if (first === defaultLocale) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.slice(defaultLocale.length + 1) || "/";
+    return NextResponse.redirect(url, 308);
+  }
+  if (hasLocale(first)) return NextResponse.next();
+
+  const url = request.nextUrl.clone();
+  url.pathname = `/${defaultLocale}${pathname === "/" ? "" : pathname}`;
+  return NextResponse.rewrite(url);
 }
 
 export const config = {

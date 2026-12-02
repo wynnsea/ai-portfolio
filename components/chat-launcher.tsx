@@ -12,19 +12,13 @@ import { useIntro } from "@/components/providers/intro-provider";
 import { AiBadge, ThinkingDots, Typewriter } from "@/components/ai/typewriter";
 import { site } from "@/lib/site";
 import { detectMusicIntent, pauseMusic, playMusic, toggleMusic, useMusicState } from "@/lib/music/control";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
+import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 // Dipakai bersama oleh panel chat dan putaran logo, supaya buka/tutup & putaran selalu selaras
 const panelTransition = { duration: 0.4, ease };
-
-const suggestions = [
-  "Wayan udah bikin proyek apa aja?",
-  "Keahlian Wayan apa aja?",
-  "Punya sertifikat apa aja?",
-  "Ceritain soal Minori AI RCR",
-  "Saya rekruter, cocok gak?",
-  ...(site.music.src ? ["Putar musik dong 🎵"] : []),
-];
 
 type Message = {
   id: number;
@@ -39,12 +33,13 @@ type Message = {
 /** Kartu lagu di balasan SEA AI: putar/jeda musik latar tanpa video. */
 function MusicCard() {
   const music = useMusicState();
+  const t = useI18n().t.chat.music;
   return (
     <div className="flex w-64 max-w-full items-center gap-3 rounded-2xl bg-white/90 p-2.5 pr-3 shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70">
       <button
         type="button"
         onClick={toggleMusic}
-        aria-label={music.playing ? "Jeda musik" : "Putar musik"}
+        aria-label={music.playing ? t.pause : t.play}
         className="grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-[#1d4260] text-white shadow-[0_8px_18px_-8px_rgba(29,66,96,0.9)] transition hover:brightness-110"
       >
         {music.playing ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
@@ -52,7 +47,7 @@ function MusicCard() {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-secondary">
           <Music2 className={`size-3 ${music.playing ? "animate-pulse text-primary" : ""}`} />
-          {music.loading ? "Memuat…" : music.playing ? "Sedang diputar" : "Dijeda"}
+          {music.loading ? t.loading : music.playing ? t.playing : t.paused}
         </p>
         {music.error && <p className="text-[11px] text-rose-600">{music.error}</p>}
         <p className="truncate text-sm font-medium leading-tight">{site.music.title}</p>
@@ -62,8 +57,8 @@ function MusicCard() {
         href={site.music.appUrl}
         target="_blank"
         rel="noopener noreferrer"
-        aria-label="Buka Synseafy"
-        title="Buka Synseafy"
+        aria-label={t.openApp}
+        title={t.openApp}
         className="grid size-8 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-tertiary hover:text-primary"
       >
         <ExternalLink className="size-4" />
@@ -78,6 +73,12 @@ const greeting: Message = { id: 0, role: "assistant", text: "", typed: true };
 export function ChatLauncher() {
   const { done } = useIntro();
   const settings = useSiteSettings();
+  const { lang, t: dict } = useI18n();
+  const t = dict.chat;
+  const suggestions = [
+    ...t.suggestions.map((q) => fmt(q, { name: settings.name })),
+    ...(site.music.src ? [t.playMusicSuggestion] : []),
+  ];
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([greeting]);
   const [input, setInput] = useState("");
@@ -147,13 +148,13 @@ export function ChatLauncher() {
     const intent = detectMusicIntent(message);
     if (intent) {
       let reply: string;
-      if (!site.music.src) reply = "Waduh, musiknya belum disetel sama bos saya nih. Nanti ya!";
+      if (!site.music.src) reply = t.music.notSet;
       else if (intent === "play") {
         playMusic();
-        reply = `Siap! Aku puterin "${site.music.title}" dari ${site.music.artist} ya 🎵`;
+        reply = fmt(t.music.started, { title: site.music.title, artist: site.music.artist });
       } else {
         pauseMusic();
-        reply = "Oke, musiknya aku jeda dulu ya. Bilang aja kalau mau diputer lagi.";
+        reply = t.music.stopped;
       }
       setMessages((m) => [
         ...m.map((item) => (item.typed ? item : { ...item, typed: true })),
@@ -176,10 +177,10 @@ export function ChatLauncher() {
       const res = await fetch("/api/sea", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, history }),
+        body: JSON.stringify({ message, history, lang }),
       });
       const data: Partial<SeaReply> & { error?: string } = await res.json();
-      const text = res.ok && data.reply ? data.reply : data.error || "Waduh, SEA AI lagi error. Coba lagi bentar ya.";
+      const text = res.ok && data.reply ? data.reply : data.error || t.error;
       setMessages((m) => [
         ...m,
         { id: nextId.current++, role: "assistant", text, action: res.ok ? data.action : undefined, typed: false },
@@ -190,7 +191,7 @@ export function ChatLauncher() {
         {
           id: nextId.current++,
           role: "assistant",
-          text: "Waduh, koneksinya lagi bermasalah. Coba lagi bentar ya.",
+          text: t.offline,
           typed: false,
         },
       ]);
@@ -200,11 +201,13 @@ export function ChatLauncher() {
   }
 
   function runAction(action: SeaAction) {
+    // Tautan dari SEA AI tidak berprefix bahasa: tambahkan prefix bahasa aktif
+    const target = splitLocale(action.href).lang === "id" ? localePath(lang, action.href) : action.href;
     const hash = action.href.startsWith("/#") ? action.href.slice(1) : null;
-    if (hash && pathname === "/") {
+    if (hash && isHomePath(pathname ?? "/")) {
       lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });
     } else {
-      router.push(action.href);
+      router.push(target);
     }
     // Di layar kecil, tutup panel supaya halaman tujuan kelihatan
     if (window.innerWidth < 768) closePanel();
@@ -237,14 +240,14 @@ export function ChatLauncher() {
                 <div>
                   <p className="text-sm font-medium">SEA AI</p>
                   <p className="flex items-center gap-1.5 text-xs text-white/50">
-                    <span className="size-1.5 rounded-full bg-accent" /> Online
+                    <span className="size-1.5 rounded-full bg-accent" /> {t.online}
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={closePanel}
-                aria-label="Tutup chat"
+                aria-label={t.close}
                 className="relative grid size-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
               >
                 <X className="size-4" />
@@ -273,7 +276,7 @@ export function ChatLauncher() {
                   <div key={m.id} className="w-fit max-w-[88%] space-y-2">
                     <div className="w-fit wrap-break-word rounded-2xl rounded-tl-sm bg-white/90 px-4 py-3 text-sm leading-relaxed shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70 backdrop-blur-sm">
                       {m.id === 0 ? (
-                        `こんにちは! Saya SEA AI, asisten pribadinya ${settings.name}. Mau kepoin proyek, keahlian, pengalaman, atau cara ngontak bos saya? Tanya aja!`
+                        fmt(t.greeting, { name: settings.name })
                       ) : m.typed ? (
                         m.text
                       ) : (
@@ -297,7 +300,7 @@ export function ChatLauncher() {
                 <div className="w-[82%] max-w-65 animate-pulse space-y-2 rounded-2xl rounded-tl-sm bg-white/90 px-4 py-3 text-secondary shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70">
                   <div className="flex items-center gap-2">
                     <ThinkingDots />
-                    <span className="text-[11px] text-secondary/70">SEA AI lagi ngetik...</span>
+                    <span className="text-[11px] text-secondary/70">{t.typing}</span>
                   </div>
                   <div className="h-2.5 w-5/6 rounded-full bg-line/60" />
                   <div className="h-2.5 w-3/5 rounded-full bg-line/40" />
@@ -340,15 +343,15 @@ export function ChatLauncher() {
                       send(input);
                     }
                   }}
-                  placeholder={`Tanya apa aja soal ${settings.name}…`}
-                  aria-label="Pesan untuk SEA AI"
+                  placeholder={fmt(t.placeholder, { name: settings.name })}
+                  aria-label={t.inputAria}
                   maxLength={500}
                   className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-sm leading-relaxed text-primary outline-none placeholder:text-secondary/60"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || loading}
-                  aria-label="Kirim"
+                  aria-label={t.send}
                   className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-primary to-[#1d4260] text-white shadow-[0_8px_18px_-8px_rgba(29,66,96,0.9)] transition-[filter,transform,opacity] hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-35 disabled:shadow-none"
                 >
                   <ArrowUp className="size-4" strokeWidth={2.4} />
@@ -375,7 +378,7 @@ export function ChatLauncher() {
             initial={{ opacity: 0, y: 8, scale: 0.9 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.9 }}
-            aria-label={`Jeda musik ${site.music.title}`}
+            aria-label={fmt(t.music.pauseTrack, { title: site.music.title })}
             title={`${site.music.title} — ${site.music.artist}`}
             className="liquid-glass flex items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-xs font-medium text-primary"
           >
@@ -406,7 +409,7 @@ export function ChatLauncher() {
         }}
         aria-expanded={open}
         aria-controls="sea-ai-panel"
-        aria-label={open ? "Tutup chat SEA AI" : "Buka chat SEA AI"}
+        aria-label={open ? t.closePanel : t.open}
         title="SEA AI"
         initial={{ opacity: 0, scale: 0.6, y: 20 }}
         animate={done ? { opacity: 1, scale: 1, y: 0 } : undefined}

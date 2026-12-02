@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { animate, motion, useMotionValue, useTransform } from "motion/react";
 import { site } from "@/lib/site";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 const FIRST_MS = 650;
 const STEP_MS = 200;
@@ -13,6 +14,7 @@ const greetings = site.greetings;
 const TOTAL_MS = FIRST_MS + STEP_MS * (greetings.length - 2) + LAST_MS;
 
 export function Preloader({ onComplete }: { onComplete: () => void }) {
+  const { t } = useI18n();
   const settings = useSiteSettings();
   const [index, setIndex] = useState(0);
   const progress = useMotionValue(0);
@@ -42,7 +44,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
     <motion.div
       data-preloader
       role="status"
-      aria-label="Memuat"
+      aria-label={t.common.loading}
       className="wave-curtain fixed inset-x-0 top-0 z-[100] h-[calc(100svh+6rem)] bg-primary text-white"
       exit={{ y: "-100%", transition: { duration: 1, ease: [0.76, 0, 0.24, 1], delay: 0.15 } }}
     >

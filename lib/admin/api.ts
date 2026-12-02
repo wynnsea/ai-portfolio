@@ -7,6 +7,8 @@ import { blocksToText, readTimeOf, slugify, textToBlocks } from "@/lib/admin/con
 import type { PostBlock } from "@/lib/posts";
 import type { SiteSettings } from "@/lib/public-api";
 import { getAdminClient, setRememberSession } from "@/lib/supabase/client";
+import { translateInBackground } from "@/lib/admin/translate";
+import type { TranslatableTable } from "@/lib/i18n/content";
 
 export type { SiteSettings } from "@/lib/public-api";
 
@@ -77,26 +79,26 @@ const resources: Record<Resource, ResourceConfig> = {
     search: ["title", "category", "role"],
     fields: [
       "title", "titleJp", "kanji", "tone", "category", "scope", "stage", "year", "role", "duration", "status", "stack",
-      "coverUrl", "gallery", "summary", "overview", "challenge", "approach", "results", "demoUrl", "sourceUrl",
+      "coverUrl", "gallery", "summary", "overview", "challenge", "approach", "results", "demoUrl", "sourceUrl", "i18n",
     ],
     slug: true,
   },
   sertifikasi: {
     table: "certifications",
     search: ["title", "issuer", "category"],
-    fields: ["title", "titleJp", "kanji", "tone", "issuer", "category", "year", "score", "note", "coverUrl", "credentialUrl"],
+    fields: ["title", "titleJp", "kanji", "tone", "issuer", "category", "year", "score", "note", "coverUrl", "credentialUrl", "i18n"],
     nullable: ["year", "score", "note", "coverUrl", "credentialUrl"],
   },
   kegiatan: {
     table: "activities",
     search: ["title", "role", "organizer"],
-    fields: ["title", "titleJp", "kanji", "tone", "category", "role", "organizer", "year", "description", "photos", "focus"],
+    fields: ["title", "titleJp", "kanji", "tone", "category", "role", "organizer", "year", "description", "photos", "focus", "i18n"],
     nullable: ["year"],
   },
   artikel: {
     table: "posts",
     search: ["title", "category", "excerpt"],
-    fields: ["title", "titleJp", "kanji", "tone", "category", "date", "status", "coverUrl", "excerpt", "content"],
+    fields: ["title", "titleJp", "kanji", "tone", "category", "date", "status", "coverUrl", "excerpt", "content", "i18n"],
     slug: true,
   },
   pesan: {
@@ -166,6 +168,12 @@ function toRow(record: Record<string, unknown>): Row {
     row.sourceUrl = typeof links.source === "string" ? links.source : "";
   }
   if (Array.isArray(row.content)) row.content = blocksToText(row.content as PostBlock[]);
+  // Terjemahan EN/JA diedit sebagai JSON (tanpa sidik jari internal _hash)
+  if (row.i18n && typeof row.i18n === "object") {
+    const { _hash, ...translations } = row.i18n as Record<string, unknown>;
+    void _hash;
+    row.i18n = Object.keys(translations).length ? JSON.stringify(translations, null, 2) : "";
+  }
   // Pesan tidak punya kolom tanggal sendiri: pakai waktu masuknya
   if (row.date === undefined && typeof row.createdAt === "string") row.date = row.createdAt.slice(0, 10);
   return row as Row;
@@ -204,6 +212,16 @@ function toRecord(config: ResourceConfig, payload: Record<string, unknown>): Rec
       value = textToBlocks(value);
     } else if (field === "date" && value === "") {
       continue; // biarkan default database (hari ini)
+    } else if (field === "i18n") {
+      // Kosong = biarkan (terjemahan dibuat otomatis); isi = JSON {"en": {...}, "ja": {...}} hasil edit manual
+      if (typeof value !== "string" || !value) continue;
+      try {
+        const parsed = JSON.parse(value) as Record<string, unknown>;
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+        value = parsed;
+      } catch {
+        throw new ApiError("Terjemahan harus berupa JSON yang valid.", 422, { i18n: ["Format JSON tidak valid."] });
+      }
     } else if (value === "" && config.nullable?.includes(field)) {
       value = null;
     }
@@ -305,11 +323,29 @@ export async function saveRow(resource: Resource, payload: Record<string, unknow
     if (config.slug) record.slug = await uniqueSlug(config.table, String(payload.title ?? ""));
     saved = check(await db().from(config.table).insert(record).select().single()) as Record<string, unknown>;
   } else {
+    // Terjemahan yang diedit manual: pertahankan sidik jari teks sumber (_hash) supaya
+    // terjemahan otomatis tidak menimpanya selama teks Indonesianya tidak berubah
+    if (record.i18n && typeof record.i18n === "object") {
+      const { data: current } = await db().from(config.table).select("i18n").eq("id", id).maybeSingle();
+      const hash = (current as { i18n?: { _hash?: string } } | null)?.i18n?._hash;
+      if (hash) record.i18n = { ...(record.i18n as object), _hash: hash };
+    }
     // Slug tidak diubah saat edit supaya link yang sudah dibagikan tetap jalan
     saved = check(await db().from(config.table).update(record).eq("id", id).select(config.select ?? "*").single()) as unknown as Record<string, unknown>;
   }
 
   if (resource === "pesan") notifyDashboardRefresh();
+
+  // Konten publik diterjemahkan otomatis ke Inggris & Jepang (hanya kalau teks Indonesianya berubah)
+  const translatable: Partial<Record<Resource, TranslatableTable>> = {
+    proyek: "projects",
+    sertifikasi: "certifications",
+    kegiatan: "activities",
+    artikel: "posts",
+  };
+  const table = translatable[resource];
+  if (table && typeof saved.id === "number") translateInBackground(table, saved.id);
+
   return toRow(saved);
 }
 
@@ -511,6 +547,7 @@ export async function updateSettings(settings: Partial<SiteSettings>): Promise<S
     if (column) record[column] = value;
   }
   const saved = check(await db().from("settings").update(record).eq("id", 1).select().single()) as SettingsRecord;
+  translateInBackground("settings", 1);
   return settingsFromRecord(saved);
 }
 

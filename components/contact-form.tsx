@@ -3,6 +3,8 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, Clock, Loader2, Mail, Send } from "lucide-react";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
 import {
   Turnstile,
   TURNSTILE_SITE_KEY,
@@ -62,6 +64,7 @@ function subscribeCount(listener: () => void) {
 
 export function ContactForm() {
   const settings = useSiteSettings();
+  const t = useI18n().t.contact.form;
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
@@ -88,14 +91,12 @@ export function ContactForm() {
     setError(null);
 
     if (dailyCount >= MAX_DAILY_MESSAGES) {
-      setError(
-        "Kamu sudah mencapai batas maksimal 2 pesan untuk hari ini. Silakan hubungi langsung lewat email.",
-      );
+      setError(fmt(t.errorLimit, { max: MAX_DAILY_MESSAGES }));
       return;
     }
 
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
-      setError("Tunggu verifikasi keamanan selesai dulu ya.");
+      setError(t.errorTurnstile);
       return;
     }
 
@@ -120,7 +121,7 @@ export function ContactForm() {
         if (res.status === 429) {
           updateStoredCount(MAX_DAILY_MESSAGES);
         }
-        throw new Error(data.message || "Gagal mengirim pesan.");
+        throw new Error(data.message || t.errorSend);
       }
 
       const nextCount = dailyCount + 1;
@@ -135,7 +136,7 @@ export function ContactForm() {
       setError(
         err instanceof Error
           ? err.message
-          : "Terjadi kendala saat mengirim pesan.",
+          : t.errorGeneric,
       );
     } finally {
       // Token Turnstile hanya bisa dipakai sekali
@@ -149,26 +150,25 @@ export function ContactForm() {
 
   if (success) {
     return (
-      <div className="rounded-3xl border border-white/20 bg-white/5 p-8 text-center backdrop-blur-md">
+      <div className="rounded-3xl border border-white/20 bg-white/5 p-8 text-center">
         <CheckCircle2 className="mx-auto size-12 text-accent" />
         <h3 className="mt-4 text-xl font-light tracking-tight text-white">
-          Pesan Berhasil Terkirim!
+          {t.successTitle}
         </h3>
         <p className="mt-2 text-sm leading-relaxed text-white/70">
-          Terima kasih sudah menghubungi. Pesan kamu sudah tersampaikan dan bos
-          saya akan segera membalas lewat email.
+          {t.successBody}
         </p>
         <p className="mt-3 text-xs text-white/50">
           {dailyCount >= MAX_DAILY_MESSAGES
-            ? "Kamu telah menggunakan batas kuota 2x kirim pesan untuk hari ini."
-            : `Sisa kuota pesan kamu hari ini: ${remaining} kali lagi.`}
+            ? fmt(t.quotaUsed, { max: MAX_DAILY_MESSAGES })
+            : fmt(t.quotaLeft, { n: remaining })}
         </p>
         {dailyCount < MAX_DAILY_MESSAGES && (
           <button
             type="button"
             onClick={() => setSuccess(false)}
             className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/30 px-5 py-2 text-xs font-medium text-white transition hover:bg-white hover:text-primary">
-            Kirim pesan lain
+            {t.another}
           </button>
         )}
       </div>
@@ -177,27 +177,24 @@ export function ContactForm() {
 
   if (isLimitReached) {
     return (
-      <div className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 backdrop-blur-md md:p-8">
+      <div className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 md:p-8">
         <div className="flex items-center gap-3 text-accent">
           <Clock className="size-6 shrink-0" />
           <h3 className="text-lg font-light tracking-tight text-white">
-            Batas Pengiriman Harian Tercapai
+            {t.limitTitle}
           </h3>
         </div>
         <p className="text-sm leading-relaxed text-white/75">
-          Kamu sudah mengirim{" "}
-          <span className="font-semibold text-white">2 pesan hari ini</span>{" "}
-          (batas maksimal 2x sehari per pengunjung).
+          {fmt(t.limitBody, { max: MAX_DAILY_MESSAGES })}
         </p>
         <p className="text-sm leading-relaxed text-white/60">
-          Jika ada hal mendesak atau ingin berdiskusi lebih lanjut, kamu bisa
-          langsung menghubungi bos saya lewat email langsung di bawah ini.
+          {t.limitBody2}
         </p>
         <div className="pt-2">
           <a
             href={`mailto:${settings.email}`}
             className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold text-primary transition hover:bg-white/90">
-            <Mail className="size-4" /> Hubungi via Email Langsung
+            <Mail className="size-4" /> {t.emailButton}
           </a>
         </div>
       </div>
@@ -207,13 +204,13 @@ export function ContactForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 backdrop-blur-md md:p-8">
+      className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 md:p-8">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label
             htmlFor="contact-name"
             className="mb-1.5 block text-xs font-medium text-white/70">
-            Nama
+            {t.name}
           </label>
           <input
             id="contact-name"
@@ -221,7 +218,7 @@ export function ContactForm() {
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="mis. Budi Santoso"
+            placeholder={t.namePlaceholder}
             className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
           />
         </div>
@@ -229,7 +226,7 @@ export function ContactForm() {
           <label
             htmlFor="contact-email"
             className="mb-1.5 block text-xs font-medium text-white/70">
-            Email
+            {t.email}
           </label>
           <input
             id="contact-email"
@@ -247,14 +244,14 @@ export function ContactForm() {
         <label
           htmlFor="contact-subject"
           className="mb-1.5 block text-xs font-medium text-white/70">
-          Subjek (opsional)
+          {t.subject}
         </label>
         <input
           id="contact-subject"
           type="text"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="mis. Tawaran Kolaborasi AI / Diskusi Proyek"
+          placeholder={t.subjectPlaceholder}
           className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
         />
       </div>
@@ -263,7 +260,7 @@ export function ContactForm() {
         <label
           htmlFor="contact-message"
           className="mb-1.5 block text-xs font-medium text-white/70">
-          Pesan
+          {t.message}
         </label>
         <textarea
           id="contact-message"
@@ -271,7 +268,7 @@ export function ContactForm() {
           rows={4}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Ceritakan ide, pertanyaan, atau proyek yang ingin didiskusikan..."
+          placeholder={t.messagePlaceholder}
           className="w-full resize-none rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
         />
       </div>
@@ -302,9 +299,7 @@ export function ContactForm() {
 
       <div className="flex flex-col items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
         <span className="text-xs text-white/50">
-          Batas pesan: tersisa{" "}
-          <span className="font-semibold text-white/80">{remaining}</span> dari{" "}
-          {MAX_DAILY_MESSAGES} kali hari ini
+          {fmt(t.quota, { n: remaining, max: MAX_DAILY_MESSAGES })}
         </span>
 
         <button
@@ -317,11 +312,11 @@ export function ContactForm() {
           className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
           {busy ? (
             <>
-              <Loader2 className="size-4 animate-spin" /> Mengirim...
+              <Loader2 className="size-4 animate-spin" /> {t.sending}
             </>
           ) : (
             <>
-              Kirim Pesan <Send className="size-3.5" />
+              {t.send} <Send className="size-3.5" />
             </>
           )}
         </button>

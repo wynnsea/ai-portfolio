@@ -4,9 +4,7 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { Parallax } from "@/components/motion/parallax";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
-
-const text =
-  "Saya tertarik dengan perkembangan teknologi AI, terutama cara mengintegrasikannya ke dalam sistem nyata. Dan ada satu hal yang selalu jadi inspirasi saya: budaya Jepang.";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 function Word({ children, progress, range }: { children: string; progress: MotionValue<number>; range: [number, number] }) {
   const opacity = useTransform(progress, range, [0.15, 1]);
@@ -21,7 +19,9 @@ function Word({ children, progress, range }: { children: string; progress: Motio
 export function Statement() {
   const ref = useRef<HTMLParagraphElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.45"] });
-  const words = text.split(" ");
+  const { lang, t } = useI18n();
+  // Bahasa Jepang tidak memakai spasi: dipecah per frasa (setelah 、。) supaya efek menyala tetap jalan
+  const words = lang === "ja" ? t.statement.text.split(/(?<=[、。：])/) : t.statement.text.split(" ");
   const nameJp = useSiteSettings().nameJp || "ワヤン";
 
   return (
@@ -37,7 +37,7 @@ export function Statement() {
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <p className="mb-8 text-xs uppercase tracking-[0.25em] text-secondary">01 / Perkenalan</p>
+        <p className="mb-8 text-xs uppercase tracking-[0.25em] text-secondary">{t.statement.label}</p>
         <p
           ref={ref}
           className="max-w-5xl font-display text-[clamp(2.2rem,6vw,5rem)] leading-[1.08] tracking-[-0.01em]"

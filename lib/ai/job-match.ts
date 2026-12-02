@@ -1,4 +1,6 @@
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import { aiMessages } from "@/lib/ai/language";
+import type { Locale } from "@/lib/i18n/config";
 import { HumanMessage, SystemMessage } from "@langchain/core/messages";
 import { ApiError, GoogleGenAI, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
@@ -99,6 +101,10 @@ Aturan:
 Daftar skill:
 ${skillProfile.map((s) => `- ${s.id}: ${s.description}`).join("\n")}`;
 
+const REQUIREMENT_LANGUAGE: Record<Locale, string> = { id: "", en: "Inggris", ja: "Jepang" };
+const requirementLanguage = (lang: Locale) =>
+  lang === "id" ? "" : `\n\nPENTING: tulis setiap "text" syarat dalam bahasa ${REQUIREMENT_LANGUAGE[lang]} (maksimal 6 kata), bukan bahasa Indonesia.`;
+
 // Urutan model aktif yang dicoba (thinkingLevel MINIMAL = 0 thought token; LOW kalau MINIMAL ditolak).
 const MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.8-flash"];
 
@@ -106,7 +112,9 @@ const MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash", "gemini-3.8-flas
  * Minta AI mengekstrak syarat dari teks lowongan dengan thinking dimatikan (ThinkingLevel.MINIMAL).
  * Mengembalikan null kalau semua model gagal (pemanggil lalu memakai mock).
  */
-export async function extractJob(jd: string): Promise<{ data: Extraction; model: string } | null> {
+export async function extractJob(jd: string, lang: Locale = "id"): Promise<{ data: Extraction; model: string } | null> {
+  // Teks syarat ("text") ditulis dalam bahasa halaman supaya tampil sesuai bahasa pengunjung
+  const instruction = systemInstruction + requirementLanguage(lang);
   const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   if (!apiKey) return null;
 
@@ -122,7 +130,7 @@ export async function extractJob(jd: string): Promise<{ data: Extraction; model:
           model,
           contents: `<lowongan>\n${jd}\n</lowongan>`,
           config: {
-            systemInstruction,
+            systemInstruction: instruction,
             httpOptions: { timeout: 25_000 },
             thinkingConfig: { thinkingLevel },
             responseMimeType: "application/json",
@@ -151,7 +159,7 @@ export async function extractJob(jd: string): Promise<{ data: Extraction; model:
   const lcResult = await invokeStructuredWithFallback({
     schema: extractionZodSchema,
     schemaName: "JobPostingExtraction",
-    messages: [new SystemMessage(systemInstruction), new HumanMessage(`<lowongan>\n${jd}\n</lowongan>`)],
+    messages: [new SystemMessage(instruction), new HumanMessage(`<lowongan>\n${jd}\n</lowongan>`)],
     temperature: 0,
   });
 
@@ -174,16 +182,18 @@ const JobMatchGraphAnnotation = Annotation.Root({
   scoreResult: Annotation<ScoreResult | null>(),
   baseResult: Annotation<JobMatchResult | null>(),
   notAJobError: Annotation<string | null>(),
+  language: Annotation<Locale>(),
 });
 
 type JobMatchState = typeof JobMatchGraphAnnotation.State;
 
 async function extractJobNode(state: JobMatchState): Promise<Partial<JobMatchState>> {
-  const extraction = await extractJob(state.jd);
+  const lang = state.language ?? "id";
+  const extraction = await extractJob(state.jd, lang);
   if (extraction && !extraction.data.isJobPosting) {
     return {
       extraction,
-      notAJobError: "Teks ini kayaknya bukan lowongan kerja. Coba tempel deskripsi lowongan ya.",
+      notAJobError: aiMessages[lang].notAJob,
     };
   }
   return { extraction, notAJobError: null };
@@ -200,7 +210,7 @@ async function scoreJobNode(state: JobMatchState): Promise<Partial<JobMatchState
   }
 
   const s = scoreJob(state.extraction.data);
-  const baseResult = buildJobMatchResult(state.extraction.data, s, state.projects, state.ownerName);
+  const baseResult = buildJobMatchResult(state.extraction.data, s, state.projects, state.ownerName, state.language ?? "id");
   return { scoreResult: s, baseResult };
 }
 
@@ -216,6 +226,7 @@ export async function runJobMatchGraph(params: {
   jd: string;
   projects: Project[];
   ownerName: string;
+  lang?: Locale;
 }): Promise<{ result?: JobMatchResult; notAJobError?: string; model?: string }> {
   const finalState = await jobMatchCompiledGraph.invoke({
     jd: params.jd,
@@ -225,6 +236,7 @@ export async function runJobMatchGraph(params: {
     scoreResult: null,
     baseResult: null,
     notAJobError: null,
+    language: params.lang ?? "id",
   });
 
   if (finalState.notAJobError) {

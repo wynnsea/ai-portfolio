@@ -3,21 +3,23 @@ import { Reveal } from "@/components/motion/reveal";
 import type { SiteSettings } from "@/lib/public-api";
 import { Wave } from "@/components/wave";
 import { ContactForm } from "@/components/contact-form";
+import { getDictionary, type Locale } from "@/lib/i18n";
 
-export function ContactFooter({ settings }: { settings: SiteSettings }) {
+export function ContactFooter({ settings, lang = "id" }: { settings: SiteSettings; lang?: Locale }) {
+  const t = getDictionary(lang).contact;
   return (
     <footer id="contact" className="relative overflow-hidden bg-primary py-28 text-white md:py-40">
       {/* Section di atasnya sekarang Ekosistem (latar tertiary) */}
       <Wave from="tertiary" />
       <Parallax offset={-80} className="pointer-events-none absolute bottom-0 left-0 right-0 select-none">
         <p aria-hidden className="whitespace-nowrap text-[22vw] font-semibold leading-none tracking-[-0.06em] text-white/[0.04]">
-          Let&apos;s talk
+          {t.bgText}
         </p>
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-accent">08 / Kontak</p>
+          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-accent">{t.label}</p>
         </Reveal>
 
         <div className="grid gap-12 lg:grid-cols-12 lg:items-start lg:gap-16">
@@ -25,16 +27,16 @@ export function ContactFooter({ settings }: { settings: SiteSettings }) {
           <div className="lg:col-span-6">
             <Reveal delay={0.1}>
               <h2 className="text-[clamp(2.5rem,6vw,5rem)] font-light leading-[1.05] tracking-[-0.05em]">
-                Punya ide seru? Yuk bikin sesuatu yang pinter bareng.
+                {t.headline}
               </h2>
             </Reveal>
 
             <Reveal delay={0.2} className="mt-8 space-y-6">
               <p className="text-sm leading-relaxed text-white/70">
-                Tertarik kolaborasi integrasi AI, ngobrolin lowongan kerja, atau sekadar bertukar pikiran? Tinggalkan pesan di samping atau hubungi langsung via email.
+                {t.body}
               </p>
               <div>
-                <span className="block text-xs uppercase tracking-widest text-white/40">Email Langsung</span>
+                <span className="block text-xs uppercase tracking-widest text-white/40">{t.directEmail}</span>
                 <a
                   href={`mailto:${settings.email}`}
                   className="mt-1 inline-block border-b border-white/40 pb-1 text-xl transition-colors hover:border-white md:text-2xl"
@@ -44,7 +46,7 @@ export function ContactFooter({ settings }: { settings: SiteSettings }) {
               </div>
 
               <div>
-                <span className="mb-2 block text-xs uppercase tracking-widest text-white/40">Tautan & Media Sosial</span>
+                <span className="mb-2 block text-xs uppercase tracking-widest text-white/40">{t.links}</span>
                 <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                   {settings.socials.map((s) => (
                     <li key={s.label}>
@@ -56,7 +58,7 @@ export function ContactFooter({ settings }: { settings: SiteSettings }) {
                   {settings.cvUrl && (
                     <li>
                       <a href={settings.cvUrl} download className="text-white/60 transition-colors hover:text-white">
-                        Download CV <span aria-hidden>↓</span>
+                        {t.downloadCv} <span aria-hidden>↓</span>
                       </a>
                     </li>
                   )}

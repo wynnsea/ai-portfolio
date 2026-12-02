@@ -13,24 +13,29 @@ import { ProjectStageChip } from "@/components/projects/project-card";
 import { ContactFooter } from "@/components/contact-footer";
 import { ProjectDetailSkeleton } from "@/components/page-skeleton";
 import { ProjectExplainer } from "@/components/ai/project-explainer";
+import { fmt, getDictionary, hasLocale, localeMeta, localePath, type Locale } from "@/lib/i18n";
+import { languageAlternates } from "@/lib/i18n/seo";
 
 export const instant = false;
 
-export async function generateMetadata({ params }: PageProps<"/projects/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
-  const project = await getPublicProject(slug);
+export async function generateMetadata({ params }: PageProps<"/[lang]/projects/[slug]">): Promise<Metadata> {
+  const { slug, lang } = await params;
+  if (!hasLocale(lang)) return {};
+  const project = await getPublicProject(slug, lang);
   if (!project) return {};
+  const path = `/projects/${encodeURIComponent(project.slug)}`;
 
   const image = project.cover || "/opengraph-image";
   return {
     title: project.title,
     description: project.summary,
-    alternates: { canonical: `/projects/${encodeURIComponent(project.slug)}` },
+    alternates: { canonical: localePath(lang, path), languages: languageAlternates(path) },
     openGraph: {
       type: "article",
-      title: `${project.title} — ${project.category}`,
+      locale: localeMeta[lang].og,
+      title: `${project.title} · ${project.category}`,
       description: project.summary,
-      url: `/projects/${encodeURIComponent(project.slug)}`,
+      url: localePath(lang, path),
       images: [{ url: image, alt: project.title }],
     },
     twitter: {
@@ -51,12 +56,16 @@ function SectionLabel({ n, children }: { n: string; children: React.ReactNode })
 }
 
 // Isi halaman bergantung pada URL (`params`), jadi dirender di dalam <Suspense>.
-async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]">["params"] }) {
-  const { slug } = await params;
+async function ProjectContent({ params }: { params: PageProps<"/[lang]/projects/[slug]">["params"] }) {
+  const { slug, lang: rawLang } = await params;
+  if (!hasLocale(rawLang)) notFound();
+  const lang: Locale = rawLang;
+  const t = getDictionary(lang).projectDetail;
+  const scopeLabel = getDictionary(lang).projects.scope;
   const [project, projects, settings] = await Promise.all([
-    getPublicProject(slug),
-    getPublicProjects(),
-    getPublicSettings(),
+    getPublicProject(slug, lang),
+    getPublicProjects(lang),
+    getPublicSettings(lang),
   ]);
   if (!project) notFound();
 
@@ -67,10 +76,10 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
   const gallery = project.gallery ?? [];
 
   const meta = [
-    { label: "Tahun", value: project.year },
-    { label: "Peran", value: project.role },
-    { label: "Durasi", value: project.duration },
-    { label: "Kategori", value: project.category },
+    { label: t.year, value: project.year },
+    { label: t.role, value: project.role },
+    { label: t.duration, value: project.duration },
+    { label: t.category, value: project.category },
   ];
 
   return (
@@ -87,11 +96,11 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
 
         <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
           <Reveal className="flex items-center justify-between text-sm">
-            <BackLink href="/#projects" className="group inline-flex items-center gap-2 text-secondary transition-colors hover:text-primary">
-              <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:-translate-x-1">←</span> Semua proyek
+            <BackLink href={localePath(lang, "/#projects")} className="group inline-flex items-center gap-2 text-secondary transition-colors hover:text-primary">
+              <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:-translate-x-1">←</span> {t.all}
             </BackLink>
             <span className="text-secondary">
-              Project {String(index + 1).padStart(2, "0")} / {String(projectList.length).padStart(2, "0")}
+              {fmt(t.counter, { n: String(index + 1).padStart(2, "0"), total: String(projectList.length).padStart(2, "0") })}
             </span>
           </Reveal>
 
@@ -99,7 +108,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
             <div className="mt-16 flex flex-wrap items-center gap-3 md:mt-24">
               <p className="font-jp text-lg text-secondary">{project.titleJp}</p>
               <span className="rounded-full bg-tertiary px-3 py-1 text-xs font-medium text-primary">
-                Proyek {project.scope}
+                {fmt(t.scopeChip, { scope: scopeLabel[project.scope] })}
               </span>
               <ProjectStageChip stage={project.stage} />
             </div>
@@ -136,21 +145,21 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
 
         <Reveal className="grid gap-6 md:grid-cols-12">
           <div className="md:col-span-4">
-            <SectionLabel n="01">Gambaran umum</SectionLabel>
+            <SectionLabel n="01">{t.overview}</SectionLabel>
           </div>
           <p className="text-xl font-light leading-relaxed tracking-tight md:col-span-8 md:text-2xl">{project.overview}</p>
         </Reveal>
 
         <Reveal className="grid gap-6 md:grid-cols-12">
           <div className="md:col-span-4">
-            <SectionLabel n="02">Tantangan</SectionLabel>
+            <SectionLabel n="02">{t.challenge}</SectionLabel>
           </div>
           <p className="text-base leading-relaxed text-secondary md:col-span-8 md:text-lg">{project.challenge}</p>
         </Reveal>
 
         <div className="grid gap-6 md:grid-cols-12">
           <Reveal className="md:col-span-4">
-            <SectionLabel n="03">Pendekatan</SectionLabel>
+            <SectionLabel n="03">{t.approach}</SectionLabel>
           </Reveal>
           <ol className="md:col-span-8">
             {project.approach.map((step, i) => (
@@ -169,7 +178,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
       <section className="bg-tertiary py-28 md:py-40">
         <div className="mx-auto max-w-7xl px-6 lg:pl-24">
           <Reveal>
-            <SectionLabel n="04">Hasil</SectionLabel>
+            <SectionLabel n="04">{t.results}</SectionLabel>
           </Reveal>
           <div className="mt-12 grid gap-6 md:grid-cols-3">
             {project.results.map((r, i) => (
@@ -193,7 +202,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
       <section className="relative overflow-hidden py-28 md:py-40">
         <div className="mx-auto max-w-7xl px-6 lg:pl-24">
           <Reveal>
-            <SectionLabel n="05">Galeri</SectionLabel>
+            <SectionLabel n="05">{t.gallery}</SectionLabel>
           </Reveal>
           {gallery.length > 0 ? (
             <>
@@ -203,7 +212,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
                     <div className="relative aspect-[16/10] w-full overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.3)]">
                       <Image
                         src={gallery[0]}
-                        alt={`Tampilan 1 ${project.title}`}
+                        alt={fmt(t.shotAlt, { n: 1, title: project.title })}
                         fill
                         sizes="(min-width: 768px) 58vw, 95vw"
                         unoptimized
@@ -218,7 +227,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
                       <div className="relative aspect-[3/4] w-full overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.3)]">
                         <Image
                           src={gallery[1]}
-                          alt={`Tampilan 2 ${project.title}`}
+                          alt={fmt(t.shotAlt, { n: 2, title: project.title })}
                           fill
                           sizes="(min-width: 768px) 36vw, 80vw"
                           unoptimized
@@ -236,7 +245,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
                       <div className="relative aspect-[16/10] w-full overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.3)]">
                         <Image
                           src={src}
-                          alt={`Tampilan ${i + 3} ${project.title}`}
+                          alt={fmt(t.shotAlt, { n: i + 3, title: project.title })}
                           fill
                           sizes="(min-width: 768px) 45vw, 95vw"
                           unoptimized
@@ -269,7 +278,7 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
       <section className="mx-auto max-w-7xl px-6 pb-28 md:pb-40 lg:pl-24">
         <Reveal className="grid gap-10 border-t border-line pt-10 md:grid-cols-12">
           <div className="md:col-span-4">
-            <SectionLabel n="06">Teknologi</SectionLabel>
+            <SectionLabel n="06">{t.tech}</SectionLabel>
           </div>
           <div className="md:col-span-8">
             <ul className="flex flex-wrap gap-2">
@@ -282,12 +291,12 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
             <div className="mt-10 flex flex-wrap gap-3">
               {project.links.demo && (
                 <a href={project.links.demo} className="rounded-full bg-primary px-6 py-3 text-sm text-white transition-opacity hover:opacity-80">
-                  Demo langsung ↗
+                  {t.demo} ↗
                 </a>
               )}
               {project.links.source && (
                 <a href={project.links.source} className="rounded-full border border-primary px-6 py-3 text-sm transition-colors hover:bg-primary hover:text-white">
-                  Kode sumber ↗
+                  {t.source} ↗
                 </a>
               )}
             </div>
@@ -298,10 +307,10 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
       {projectList.length > 1 && next && (
         <>
       {/* Proyek berikutnya */}
-      <Link href={`/projects/${next.slug}`} className="group block border-t border-line">
+      <Link href={localePath(lang, `/projects/${next.slug}`)} className="group block border-t border-line">
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-6 py-24 md:grid-cols-12 md:py-32 lg:pl-24">
           <div className="md:col-span-8">
-            <p className="text-xs uppercase tracking-[0.25em] text-secondary">Proyek berikutnya</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-secondary">{t.next}</p>
             <p className="mt-4 text-[clamp(3rem,9vw,7.5rem)] font-[250] leading-[0.95] tracking-[-0.05em] transition-transform duration-700 ease-expo group-hover:translate-x-3">
               {next.title} <span className="inline-block transition-transform duration-700 ease-expo group-hover:rotate-45">↗</span>
             </p>
@@ -316,12 +325,12 @@ async function ProjectContent({ params }: { params: PageProps<"/projects/[slug]"
         </>
       )}
     </main>
-    <ContactFooter settings={settings} />
+    <ContactFooter settings={settings} lang={lang} />
     </>
   );
 }
 
-export default function ProjectPage({ params }: PageProps<"/projects/[slug]">) {
+export default function ProjectPage({ params }: PageProps<"/[lang]/projects/[slug]">) {
   return (
     <>
       <Suspense fallback={<ProjectDetailSkeleton />}>

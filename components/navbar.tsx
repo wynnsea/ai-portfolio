@@ -9,6 +9,23 @@ import { useLenis } from "lenis/react";
 import { site } from "@/lib/site";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { useIntro } from "@/components/providers/intro-provider";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { LanguageSwitcher } from "@/components/language-switcher";
+import { isHomePath } from "@/lib/i18n/config";
+import { fmt } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n";
+
+// Kunci label menu di kamus untuk tiap anchor section
+const NAV_KEYS: Record<string, keyof Dictionary["nav"]> = {
+  "#about": "about",
+  "#projects": "projects",
+  "#certifications": "certifications",
+  "#activities": "activities",
+  "#blog": "blog",
+  "#job-match": "jobMatch",
+  "#ecosystem": "ecosystem",
+  "#contact": "contact",
+};
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -17,7 +34,10 @@ export function Navbar() {
   const settings = useSiteSettings();
   const [open, setOpen] = useState(false);
   const lenis = useLenis();
-  const isHome = usePathname() === "/";
+  const pathname = usePathname();
+  const isHome = isHomePath(pathname ?? "/");
+  const { t, href } = useI18n();
+  const label = (hash: string, fallback: string) => (NAV_KEYS[hash] ? t.nav[NAV_KEYS[hash]] : fallback);
   const [active, setActive] = useState<string | null>(null);
 
   // Penanda menu aktif: section terakhir yang bagian atasnya sudah melewati 40% tinggi layar
@@ -119,15 +139,15 @@ export function Navbar() {
       <motion.nav
         animate={{ y: showBar ? 0 : -110, opacity: showBar ? 1 : 0 }}
         transition={{ duration: 0.45, ease }}
-        className={`pointer-events-auto flex w-full items-center justify-between gap-6 border-b border-line/80 px-6 py-3 backdrop-blur-xl transition-colors md:py-4 lg:rounded-full lg:border-0 lg:bg-white/80 lg:py-4 lg:pl-10 lg:pr-8 lg:shadow-[0_14px_40px_-18px_rgba(42,86,119,0.45)] lg:ring-1 lg:ring-line/80 ${
+        className={`pointer-events-auto flex w-full items-center justify-between gap-6 border-b border-line/80 px-6 py-3 backdrop-blur-md transition-colors md:py-4 lg:rounded-full lg:border-0 lg:bg-white/80 lg:py-4 lg:pl-10 lg:pr-8 lg:shadow-[0_14px_40px_-18px_rgba(42,86,119,0.45)] lg:ring-1 lg:ring-line/80 ${
           open ? "bg-white" : "bg-white/85"
         }`}
       >
         <div className="flex min-w-0 items-center gap-6 xl:gap-10">
           <Link
-            href="/"
+            href={href("/")}
             onClick={go("#home")}
-            aria-label={`${settings.brand}, ke beranda`}
+            aria-label={fmt(t.nav.homeAria, { brand: settings.brand })}
             className="shrink-0"
           >
             {/* Wordmark Wynnsea (rasio 539×210) */}
@@ -142,16 +162,16 @@ export function Navbar() {
             />
           </Link>
           {/* Menu lengkap hanya di layar lebar (≥1024px) agar 5 item muat tanpa terpotong */}
-          <ul className="hidden items-center gap-4 text-sm text-primary lg:flex xl:gap-8">
+          <ul className="hidden items-center gap-4 text-sm text-primary lg:flex xl:gap-6">
             {site.nav.map((item) => (
               <li key={item.href}>
                 <Link
-                  href={`/${item.href}`}
+                  href={href(`/${item.href}`)}
                   onClick={go(item.href)}
                   aria-current={current === item.href ? "location" : undefined}
                   className={`group relative whitespace-nowrap py-1 transition-colors ${current === item.href ? "font-medium text-primary" : current ? "text-secondary hover:text-primary" : ""}`}
                 >
-                  {item.label}
+                  {label(item.href, item.label)}
                   <span
                     className={`absolute inset-x-0 -bottom-0.5 h-px bg-primary transition-transform duration-500 ease-expo ${
                       current === item.href ? "origin-left scale-x-100" : "origin-right scale-x-0 group-hover:origin-left group-hover:scale-x-100"
@@ -170,26 +190,30 @@ export function Navbar() {
               setOpen(false);
               window.dispatchEvent(new Event("search:open"));
             }}
-            aria-label="Cari (Ctrl+K)"
-            className="flex size-10 items-center justify-center gap-2 rounded-full border border-line text-xs text-secondary transition-colors hover:border-primary hover:text-primary md:size-auto md:px-3 md:py-1.5"
+            aria-label={t.nav.searchAria}
+            className="flex size-10 items-center justify-center gap-2 rounded-full border border-line text-xs text-secondary transition-colors hover:border-primary hover:text-primary md:size-auto md:px-3 md:py-1.5 lg:size-10 lg:px-0 lg:py-0 xl:size-auto xl:px-3 xl:py-1.5"
           >
             <span aria-hidden className="text-sm leading-none">⌕</span>
-            <span className="hidden md:inline">Cari</span>
+            <span className="hidden md:inline lg:hidden xl:inline">{t.nav.search}</span>
             <kbd className="hidden rounded bg-tertiary px-1.5 py-0.5 text-[10px] xl:inline">⌘K</kbd>
           </button>
+          {/* Pemilih bahasa: dropdown "ID ▾" */}
+          <div className="hidden lg:block">
+            <LanguageSwitcher hash={current} />
+          </div>
           <Link
-            href="/#contact"
+            href={href("/#contact")}
             onClick={go("#contact")}
-            className="hidden items-center gap-1.5 whitespace-nowrap border-b border-primary pb-0.5 text-sm font-medium md:inline-flex"
+            className="hidden items-center gap-1.5 whitespace-nowrap border-b border-primary pb-0.5 text-sm font-medium md:inline-flex lg:hidden xl:inline-flex"
           >
-            Let&apos;s Talk <span aria-hidden>↗</span>
+            {t.nav.talk} <span aria-hidden>↗</span>
           </Link>
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="mobile-menu"
-            aria-label={open ? "Tutup menu" : "Buka menu"}
+            aria-label={open ? t.nav.closeMenu : t.nav.openMenu}
             className="relative flex size-10 flex-col items-center justify-center gap-1.5 lg:hidden"
           >
             <span className={`h-px w-6 bg-primary transition-transform duration-300 ${open ? "translate-y-[3.5px] rotate-45" : ""}`} />
@@ -212,7 +236,7 @@ export function Navbar() {
             className="pointer-events-auto flex h-[calc(100svh-4rem)] origin-top flex-col overflow-y-auto bg-white px-6 pb-8 md:h-[calc(100svh-4.5rem)] lg:hidden"
           >
             <ul className="flex-1 pt-2">
-              {[...site.nav, { label: "Kontak", href: "#contact" }].map((item, i) => (
+              {[...site.nav, { label: t.nav.contact, href: "#contact" }].map((item, i) => (
                 <motion.li
                   key={item.href}
                   initial={{ opacity: 0, y: 16 }}
@@ -221,14 +245,14 @@ export function Navbar() {
                   className="border-b border-line last:border-0"
                 >
                   <Link
-                    href={`/${item.href}`}
+                    href={href(`/${item.href}`)}
                     onClick={go(item.href)}
                     aria-current={current === item.href ? "location" : undefined}
                     className={`flex items-center justify-between py-4 text-2xl tracking-tight md:py-5 md:text-3xl ${current === item.href ? "font-normal" : "font-light"}`}
                   >
                     <span className="flex items-center gap-3">
                       {current === item.href && <span aria-hidden className="size-2 rounded-full bg-accent" />}
-                      {item.label}
+                      {label(item.href, item.label)}
                     </span>
                     <span aria-hidden className="text-base text-secondary">
                       {String(i + 1).padStart(2, "0")}
@@ -244,15 +268,16 @@ export function Navbar() {
               transition={{ delay: 0.35 }}
               className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
+              <LanguageSwitcher hash={current} placement="up" onNavigate={() => setOpen(false)} />
               <a href={`mailto:${settings.email}`} className="text-sm text-secondary underline-offset-4 hover:underline">
                 {settings.email}
               </a>
               <Link
-                href="/#contact"
+                href={href("/#contact")}
                 onClick={go("#contact")}
                 className="w-fit rounded-full bg-primary px-5 py-2.5 text-sm text-white md:hidden"
               >
-                Let&apos;s Talk ↗
+                {t.nav.talk} ↗
               </Link>
             </motion.div>
           </motion.div>

@@ -179,6 +179,7 @@ export function CertificationsHeader({
   count,
   description,
   ring,
+  unit,
 }: {
   label: string;
   title: string;
@@ -186,6 +187,8 @@ export function CertificationsHeader({
   description: string;
   /** Teks yang melingkar di segel */
   ring: string;
+  /** Satuan di bawah angka segel, mis. "sertifikat" */
+  unit: string;
 }) {
   const ref = useHeaderMotion((root) => {
     const q = gsap.utils.selector(root);
@@ -244,7 +247,7 @@ export function CertificationsHeader({
         </svg>
         <div className="absolute inset-[24%] flex flex-col items-center justify-center rounded-full bg-white ring-1 ring-line">
           <span className="text-3xl leading-none text-primary md:text-4xl">{pad(count)}</span>
-          <span className="mt-1 text-[10px] uppercase tracking-[0.2em] text-secondary">sertifikat</span>
+          <span className="mt-1 text-[10px] uppercase tracking-[0.2em] text-secondary">{unit}</span>
         </div>
       </div>
 
@@ -269,11 +272,13 @@ export function ActivitiesHeader({
   title,
   count,
   description,
+  unit,
 }: {
   label: string;
   title: string;
   count: number;
   description: string;
+  unit: string;
 }) {
   const ref = useHeaderMotion((root) => {
     const q = gsap.utils.selector(root);
@@ -305,7 +310,7 @@ export function ActivitiesHeader({
           <div>
             <p data-fade className="text-4xl leading-none text-primary">
               {pad(count)}
-              <span className="ml-2 align-middle text-xs uppercase tracking-[0.2em] text-secondary">kegiatan</span>
+              <span className="ml-2 align-middle text-xs uppercase tracking-[0.2em] text-secondary">{unit}</span>
             </p>
             <p data-fade className="mt-4 text-sm leading-relaxed text-secondary">
               {description}
@@ -327,12 +332,14 @@ export function BlogHeader({
   titleJp,
   count,
   description,
+  unit,
 }: {
   label: string;
   title: string;
   titleJp: string;
   count: number;
   description: string;
+  unit: string;
 }) {
   const ref = useHeaderMotion((root) => {
     const q = gsap.utils.selector(root);
@@ -365,7 +372,9 @@ export function BlogHeader({
         <span data-meta className="hidden font-jp normal-case tracking-[0.4em] sm:inline">
           {titleJp}
         </span>
-        <span data-meta>{pad(count)} artikel</span>
+        <span data-meta>
+          {pad(count)} {unit}
+        </span>
       </div>
       <div data-rule aria-hidden className="h-px origin-center bg-line" />
 

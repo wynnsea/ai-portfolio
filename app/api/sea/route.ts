@@ -1,4 +1,5 @@
 import { limitAiRequest, type RateLimitRule } from "@/lib/rate-limit";
+import { aiMessages, parseLocale } from "@/lib/ai/language";
 import { runSeaRagAgent, type ChatTurn } from "@/lib/ai/sea-graph";
 import {
   getPublicActivities,
@@ -16,7 +17,8 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null);
   const message = typeof body?.message === "string" ? body.message.slice(0, 500) : "";
-  if (!message.trim()) return Response.json({ error: "Pesan kosong" }, { status: 400 });
+  const lang = parseLocale(body?.lang);
+  if (!message.trim()) return Response.json({ error: aiMessages[lang].empty }, { status: 400 });
 
   const rawHistory: unknown[] = Array.isArray(body?.history) ? body.history : [];
   const history: ChatTurn[] = rawHistory
@@ -35,17 +37,18 @@ export async function POST(request: Request) {
     }));
 
   const [projects, posts, certifications, activities, settings] = await Promise.all([
-    getPublicProjects(),
-    getPublicPosts(),
-    getPublicCertifications(),
-    getPublicActivities(),
-    getPublicSettings(),
+    getPublicProjects(lang),
+    getPublicPosts(lang),
+    getPublicCertifications(lang),
+    getPublicActivities(lang),
+    getPublicSettings(lang),
   ]);
 
   const reply = await runSeaRagAgent({
     message,
     history,
     knowledgeInput: { projects, posts, certifications, activities, settings },
+    lang,
   });
 
   return Response.json(reply);

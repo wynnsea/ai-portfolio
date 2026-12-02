@@ -8,6 +8,8 @@ import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import type { Project } from "@/lib/projects";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { HorizontalProjectCard, ProjectStageChip } from "@/components/projects/project-card";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
 
 /** Jarak scroll untuk tiap pergantian proyek, relatif terhadap tinggi layar */
 const STEP = 0.85;
@@ -31,6 +33,8 @@ function ChapterChip({ active, label, onClick }: { active: boolean; label: strin
 
 export function ProjectsPinned({ professional, personal }: { professional: Project[]; personal: Project[] }) {
   const lenis = useLenis();
+  const { t: dict, href } = useI18n();
+  const t = dict.projects;
   const prefersReducedMotion = useReducedMotion();
   const pinRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<ScrollTrigger | null>(null);
@@ -105,12 +109,12 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
     <div className="flex flex-wrap items-center gap-2">
       <ChapterChip
         active={activeChapter === "profesional"}
-        label={`03.1 Profesional (${professional.length})`}
+        label={`03.1 ${t.scope.Profesional} (${professional.length})`}
         onClick={() => scrollToProject(0)}
       />
       <ChapterChip
         active={activeChapter === "personal"}
-        label={`03.2 Personal (${personal.length})`}
+        label={`03.2 ${t.scope.Personal} (${personal.length})`}
         onClick={() => scrollToProject(professional.length)}
       />
     </div>
@@ -147,7 +151,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
         <div className="relative mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col px-6 lg:pl-24">
           <div className="flex items-center justify-between gap-4">
             {chips}
-            <p className="hidden text-xs uppercase tracking-[0.2em] text-secondary sm:block">Scroll untuk lanjut ↓</p>
+            <p className="hidden text-xs uppercase tracking-[0.2em] text-secondary sm:block">{t.scrollHint}</p>
           </div>
 
           <div className="mt-6 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-5 md:mt-10 md:gap-10">
@@ -157,10 +161,10 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                 {projects.map((project, i) => (
                   <Link
                     key={project.slug}
-                    href={`/projects/${project.slug}`}
+                    href={href(`/projects/${project.slug}`)}
                     data-cover
                     inert={i !== active}
-                    aria-label={`Lihat proyek ${project.title}`}
+                    aria-label={fmt(t.viewProjectAria, { title: project.title })}
                     className="group absolute inset-0 block overflow-hidden"
                   >
                     <div data-cover-inner className="absolute inset-0">
@@ -175,7 +179,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                       </div>
                     </div>
                     <span className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 scale-0 place-items-center rounded-full bg-white text-xs font-medium uppercase tracking-[0.2em] text-primary transition-transform duration-500 ease-expo group-hover:scale-100 md:size-24">
-                      Lihat
+                      {dict.common.view}
                     </span>
                   </Link>
                 ))}
@@ -188,7 +192,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                   return (
                     <div key={project.slug} data-detail inert={i !== active} className="[grid-area:1/1]">
                       <p className="text-xs uppercase tracking-[0.25em] text-secondary">
-                        {isPro ? "03.1 / Profesional" : "03.2 / Personal"}
+                        {isPro ? `03.1 / ${t.scope.Profesional}` : `03.2 / ${t.scope.Personal}`}
                       </p>
                       <div className="mt-3 flex flex-wrap items-center gap-2 md:mt-5">
                         <p className="text-xs text-secondary">
@@ -197,7 +201,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                         <ProjectStageChip stage={project.stage} />
                       </div>
                       <h3 className="mt-2 font-heading text-3xl font-normal leading-[1.05] tracking-tight md:mt-3 md:text-5xl">
-                        <Link href={`/projects/${project.slug}`} className="hover:underline hover:decoration-1 hover:underline-offset-8">
+                        <Link href={href(`/projects/${project.slug}`)} className="hover:underline hover:decoration-1 hover:underline-offset-8">
                           {project.title}
                         </Link>
                       </h3>
@@ -213,10 +217,10 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                         </ul>
                       )}
                       <Link
-                        href={`/projects/${project.slug}`}
+                        href={href(`/projects/${project.slug}`)}
                         className="group mt-5 inline-flex items-center gap-2 border-b border-primary pb-0.5 text-sm font-medium md:mt-7"
                       >
-                        Lihat proyek
+                        {t.viewProject}
                         <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">
                           →
                         </span>
@@ -238,7 +242,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                     key={project.slug}
                     type="button"
                     onClick={() => scrollToProject(i)}
-                    aria-label={`Ke proyek ${i + 1}: ${project.title}`}
+                    aria-label={fmt(t.goTo, { n: i + 1, title: project.title })}
                     className="absolute left-1/2 grid size-5 -translate-x-1/2 -translate-y-1/2 place-items-center"
                     style={{ top: `${(i / (total - 1)) * 100}%` }}
                   >

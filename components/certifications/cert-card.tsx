@@ -9,6 +9,9 @@ import type { Certification } from "@/lib/certifications";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { ProjectCover } from "@/components/projects/project-cover";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
 
 // Gaya sama dengan card project (miring, parallax beda-beda), tapi lebih rapat
 const layouts = [
@@ -23,6 +26,9 @@ const ease = [0.16, 1, 0.3, 1] as const;
 /** Tampilan penuh sertifikat. Dirender lewat portal karena parent memakai transform (parallax). */
 function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void }) {
   const lenis = useLenis();
+  const { t: dict } = useI18n();
+  const t = dict.certifications;
+  const ownerName = useSiteSettings().name;
 
   useEffect(() => {
     lenis?.stop();
@@ -45,7 +51,7 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
     >
       <motion.figure
         role="dialog"
-        aria-label={`Sertifikat ${cert.title}`}
+        aria-label={fmt(t.dialog, { title: cert.title })}
         initial={{ opacity: 0, y: 24, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 24, scale: 0.97 }}
@@ -56,7 +62,7 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
         <div className="relative min-h-0 flex-1 bg-tertiary">
           <Image
             src={cert.cover!}
-            alt={`Sertifikat ${cert.title} milik Wayan`}
+            alt={fmt(t.imageAlt, { title: cert.title, name: ownerName })}
             width={1400}
             height={1400}
             sizes="(min-width: 1024px) 900px, 95vw"
@@ -68,7 +74,7 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
           <div>
             <p className="text-lg font-light tracking-tight">
               {cert.title}
-              {cert.score && <span className="ml-2 rounded-full bg-tertiary px-2.5 py-0.5 text-xs font-medium">Skor {cert.score}</span>}
+              {cert.score && <span className="ml-2 rounded-full bg-tertiary px-2.5 py-0.5 text-xs font-medium">{fmt(t.score, { score: cert.score })}</span>}
             </p>
             <p className="mt-0.5 text-xs text-secondary">{[cert.issuer, cert.year, cert.note].filter(Boolean).join(" · ")}</p>
           </div>
@@ -80,11 +86,11 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
                 rel="noopener noreferrer"
                 className="rounded-full border border-primary px-4 py-2 text-xs transition-colors hover:bg-primary hover:text-white"
               >
-                Verifikasi ↗
+                {t.verify} ↗
               </a>
             )}
             <button type="button" onClick={onClose} className="rounded-full bg-primary px-4 py-2 text-xs text-white">
-              Tutup
+              {dict.common.close}
             </button>
           </div>
         </figcaption>
@@ -99,6 +105,8 @@ export function CertCard({ cert, index }: { cert: Certification; index: number }
   const close = useCallback(() => setOpen(false), []);
   const layout = layouts[index % layouts.length];
   const meta = [cert.issuer, cert.year].filter(Boolean).join(" · ");
+  const { t: dict } = useI18n();
+  const t = dict.certifications;
 
   return (
     <Parallax offset={layout.offset} className={`relative hover:z-20 ${layout.shift}`}>
@@ -106,7 +114,7 @@ export function CertCard({ cert, index }: { cert: Certification; index: number }
         <button
           type="button"
           onClick={() => cert.cover && setOpen(true)}
-          aria-label={cert.cover ? `Lihat sertifikat ${cert.title}` : undefined}
+          aria-label={cert.cover ? fmt(t.viewAria, { title: cert.title }) : undefined}
           className={`group block w-full text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${layout.rotate} ${
             cert.cover ? "cursor-zoom-in" : "cursor-default"
           }`}
@@ -126,12 +134,12 @@ export function CertCard({ cert, index }: { cert: Certification; index: number }
             )}
             {cert.score && (
               <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-medium text-white md:text-xs">
-                Skor {cert.score}
+                {fmt(t.score, { score: cert.score })}
               </span>
             )}
             {cert.cover && (
               <span className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 scale-0 place-items-center rounded-full bg-primary text-[10px] font-medium uppercase tracking-[0.2em] text-white transition-transform duration-500 ease-expo group-hover:scale-100">
-                Lihat
+                {dict.common.view}
               </span>
             )}
           </div>

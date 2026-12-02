@@ -4,6 +4,7 @@ import { JobMatchResult } from "./types";
 import type { Project } from "../projects";
 import { projects as defaultProjects } from "../projects";
 import { site } from "../site";
+import type { Locale } from "../i18n/config";
 
 type Requirement = Extraction["requirements"][number];
 
@@ -15,6 +16,8 @@ export type ScoreResult = {
   lowConfidence: boolean;
   outOfField: boolean;
   seniorityNote?: string;
+  /** Seberapa jauh di atas level pemilik: dipakai untuk menulis ulang catatan senioritas per bahasa */
+  seniorityGap?: "far" | "slight";
   matched: { label: string; level: SkillLevel; evidence: string[] }[];
   missing: string[];
 };
@@ -65,14 +68,17 @@ export function scoreJob(ex: Extraction): ScoreResult {
 
   // (3) Penalti senioritas
   let seniorityNote: string | undefined;
+  let seniorityGap: ScoreResult["seniorityGap"];
   const tahun = ex.minYears ?? 0;
 
   if (ex.seniority === "senior" || ex.seniority === "lead" || tahun >= 5) {
     score *= 0.6;
     seniorityNote = "Posisi ini kayaknya terlalu senior buat level Wayan sekarang.";
+    seniorityGap = "far";
   } else if (ex.seniority === "mid" || tahun >= 3) {
     score *= 0.85;
     seniorityNote = "Posisi ini minta pengalaman sedikit di atas level Wayan sekarang.";
+    seniorityGap = "slight";
   }
 
   return {
@@ -80,10 +86,60 @@ export function scoreJob(ex: Extraction): ScoreResult {
     lowConfidence: perSkill.size + lainnya.length < 3,
     outOfField,
     seniorityNote,
+    seniorityGap,
     matched,
     missing,
   };
 }
+
+/** Kalimat hasil Job Match per bahasa. {pos} = nama posisi, {name} = pemilik portfolio. */
+const TEXT: Record<Locale, {
+  evidence: string;
+  verdict: [string, string, string];
+  gap: (list: string, more: boolean) => string;
+  thisRole: string;
+  outOfField: string;
+  lowConfidence: string;
+  judged: string;
+  seniorityFar: string;
+  senioritySlight: string;
+}> = {
+  id: {
+    evidence: "Bukti",
+    verdict: ["Cocok banget", "Cukup cocok", "Ada beberapa gap"],
+    gap: (list, more) => ` Yang masih perlu dikejar: ${list}${more ? ", dan lainnya" : ""}.`,
+    thisRole: "ini",
+    outOfField: "Posisi {pos} kayaknya di luar bidang {name} (AI dan pengembangan perangkat lunak), jadi gak dinilai pakai skor.",
+    lowConfidence: "Syarat yang kebaca dari lowongan ini terlalu sedikit buat dinilai akurat. Coba tempel deskripsi lowongan yang lebih lengkap ya.",
+    judged: "{verdict} buat posisi {pos}. {name} memenuhi {matched} dari {total} syarat yang kebaca.",
+    seniorityFar: "Posisi ini kayaknya terlalu senior buat level {name} sekarang.",
+    senioritySlight: "Posisi ini minta pengalaman sedikit di atas level {name} sekarang.",
+  },
+  en: {
+    evidence: "Evidence",
+    verdict: ["Great fit", "Good fit", "A few gaps"],
+    gap: (list, more) => ` Still to work on: ${list}${more ? ", and more" : ""}.`,
+    thisRole: "this role",
+    outOfField: "The {pos} position seems to be outside {name}'s field (AI and software development), so it isn't scored.",
+    lowConfidence: "Too few requirements could be read from this job post to score it accurately. Try pasting a more complete description.",
+    judged: "{verdict} for {pos}. {name} meets {matched} of the {total} requirements found.",
+    seniorityFar: "This role looks too senior for {name}'s current level.",
+    senioritySlight: "This role asks for a bit more experience than {name} has right now.",
+  },
+  ja: {
+    evidence: "根拠",
+    verdict: ["とても合っています", "おおむね合っています", "いくつかギャップがあります"],
+    gap: (list, more) => ` これから伸ばすスキル：${list}${more ? " など" : ""}。`,
+    thisRole: "このポジション",
+    outOfField: "{pos}は{name}の専門分野（AIとソフトウェア開発）の外にあるため、スコアはつけていません。",
+    lowConfidence: "この求人から読み取れた要件が少なく、正確に評価できません。より詳しい募集要項を貼り付けてください。",
+    judged: "{pos}に{verdict}。読み取れた{total}件の要件のうち、{name}は{matched}件を満たしています。",
+    seniorityFar: "このポジションは、{name}の現在のレベルには上級すぎるようです。",
+    senioritySlight: "このポジションは、{name}の現在の経験より少し上のレベルを求めています。",
+  },
+};
+
+const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ""));
 
 /** Ubah hasil skoring menjadi format yang dibaca UI. */
 export function buildJobMatchResult(
@@ -91,7 +147,9 @@ export function buildJobMatchResult(
   s: ScoreResult,
   projectList: Project[] = defaultProjects,
   name: string = site.name,
+  lang: Locale = "id",
 ): JobMatchResult {
+  const tx = TEXT[lang];
   // Kumpulkan project bukti dari semua skill yang cocok, tanpa duplikat
   const slugs = [...new Set(s.matched.flatMap((m) => m.evidence))];
 
@@ -99,22 +157,24 @@ export function buildJobMatchResult(
     const p = projectList.find((project) => project.slug === slug);
     if (!p) return [];
     const lewat = s.matched.filter((m) => m.evidence.includes(slug)).map((m) => m.label);
-    return [{ slug, title: p.title, reason: `Bukti: ${lewat.join(", ")}` }];
+    return [{ slug, title: p.title, reason: `${tx.evidence}: ${lewat.join(", ")}` }];
   });
 
   const totalSyarat = s.matched.length + s.missing.length;
-  const verdict = s.score >= 80 ? "Cocok banget" : s.score >= 60 ? "Cukup cocok" : "Ada beberapa gap";
-  const gap = s.missing.length
-    ? ` Yang masih perlu dikejar: ${s.missing.slice(0, 3).join(", ")}${s.missing.length > 3 ? ", dan lainnya" : ""}.`
-    : "";
+  const verdict = s.score >= 80 ? tx.verdict[0] : s.score >= 60 ? tx.verdict[1] : tx.verdict[2];
+  const gap = s.missing.length ? tx.gap(s.missing.slice(0, 3).join(", "), s.missing.length > 3) : "";
+  const pos = ex.position || tx.thisRole;
 
   // Pilihan B: kalau datanya terlalu sedikit, skor tidak dikirim dan ringkasan tidak memberi penilaian,
   // supaya skor palsu (misalnya dari prompt injection) tidak bocor lewat angka maupun teks.
   const summary = s.outOfField
-    ? `Posisi ${ex.position || "ini"} kayaknya di luar bidang ${name} (AI dan pengembangan perangkat lunak), jadi gak dinilai pakai skor.`
+    ? fill(tx.outOfField, { pos, name })
     : s.lowConfidence
-      ? `Syarat yang kebaca dari lowongan ini terlalu sedikit buat dinilai akurat. Coba tempel deskripsi lowongan yang lebih lengkap ya.`
-      : `${verdict} buat posisi ${ex.position || "ini"}. ${name} memenuhi ${s.matched.length} dari ${totalSyarat} syarat yang kebaca.${gap}`;
+      ? tx.lowConfidence
+      : fill(tx.judged, { verdict, pos, name, matched: s.matched.length, total: totalSyarat }) + gap;
+  const seniorityNote = s.seniorityGap
+    ? fill(s.seniorityGap === "far" ? tx.seniorityFar : tx.senioritySlight, { name })
+    : s.seniorityNote;
 
   // Lowongan yang tidak dinilai (beda bidang / kurang data) hanya dapat pesan:
   // tanpa skor, tanpa skill cocok, tanpa gap, tanpa project bukti.
@@ -129,6 +189,6 @@ export function buildJobMatchResult(
     projects: dinilai ? projects : [],
     source: "ai",
     lowConfidence: s.lowConfidence,
-    seniorityNote: s.seniorityNote,
+    seniorityNote,
   };
 }

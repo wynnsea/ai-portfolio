@@ -1,5 +1,6 @@
 "use client";
 
+import { isHomePath } from "@/lib/i18n/config";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PREV_PATH_KEY } from "@/components/providers/scroll-manager";
@@ -18,7 +19,7 @@ export function BackLink({ href, className, children }: { href: string; classNam
     try {
       prev = sessionStorage.getItem(PREV_PATH_KEY);
     } catch {}
-    if (prev === "/" && window.history.length > 1) {
+    if (prev && isHomePath(prev) && window.history.length > 1) {
       e.preventDefault();
       router.back();
     }

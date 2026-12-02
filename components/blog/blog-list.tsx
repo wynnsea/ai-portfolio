@@ -3,7 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
-import { formatDate, type Post } from "@/lib/posts";
+import type { Post } from "@/lib/posts";
+import { formatDateFor } from "@/lib/i18n";
+import { useI18n } from "@/components/providers/i18n-provider";
 import { ProjectCover } from "@/components/projects/project-cover";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -11,6 +13,7 @@ const ease = [0.16, 1, 0.3, 1] as const;
 /** Daftar artikel. Di desktop, cover artikel melayang mengikuti kursor saat baris di-hover. */
 export function BlogList({ posts, startIndex = 0 }: { posts: Post[]; startIndex?: number }) {
   const [active, setActive] = useState<number | null>(null);
+  const { lang, href } = useI18n();
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const sx = useSpring(x, { stiffness: 200, damping: 25, mass: 0.4 });
@@ -38,7 +41,7 @@ export function BlogList({ posts, startIndex = 0 }: { posts: Post[]; startIndex?
             className="border-b border-line"
           >
             <Link
-              href={`/blog/${post.slug}`}
+              href={href(`/blog/${post.slug}`)}
               className={`group grid grid-cols-[auto_1fr_auto] items-center gap-4 py-7 transition-opacity duration-500 md:grid-cols-12 md:gap-6 md:py-9 ${
                 active !== null && active !== i ? "md:opacity-30" : ""
               }`}
@@ -49,11 +52,11 @@ export function BlogList({ posts, startIndex = 0 }: { posts: Post[]; startIndex?
                   {post.title}
                 </h3>
                 <p className="mt-2 text-xs text-secondary md:hidden">
-                  {post.category} · {formatDate(post.date)}
+                  {post.category} · {formatDateFor(post.date, lang)}
                 </p>
               </div>
               <span className="hidden text-sm text-secondary md:col-span-2 md:block">{post.category}</span>
-              <span className="hidden whitespace-nowrap text-sm text-secondary md:col-span-2 md:block">{formatDate(post.date)}</span>
+              <span className="hidden whitespace-nowrap text-sm text-secondary md:col-span-2 md:block">{formatDateFor(post.date, lang)}</span>
               <span
                 aria-hidden
                 className="grid size-9 place-items-center justify-self-end rounded-full border border-line transition-all duration-500 ease-expo group-hover:rotate-45 group-hover:border-primary group-hover:bg-primary group-hover:text-white md:col-span-1"

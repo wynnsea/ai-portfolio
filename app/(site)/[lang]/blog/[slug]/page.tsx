@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
-import { formatDate, type PostBlock } from "@/lib/posts";
+import type { PostBlock } from "@/lib/posts";
 import { getPublicPost, getPublicPosts, getPublicSettings } from "@/lib/public-api";
 import { Parallax } from "@/components/motion/parallax";
 import { ParallaxMedia } from "@/components/motion/parallax-media";
@@ -13,13 +13,17 @@ import { ReadingProgress } from "@/components/blog/reading-progress";
 import { ContactFooter } from "@/components/contact-footer";
 import { BlogDetailSkeleton } from "@/components/page-skeleton";
 import { TldrBox } from "@/components/ai/tldr-box";
+import { formatDateFor, getDictionary, hasLocale, localeMeta, localePath, readTimeFor, type Locale } from "@/lib/i18n";
+import { languageAlternates } from "@/lib/i18n/seo";
 
 export const instant = false;
 
-export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
-  const post = await getPublicPost(slug);
+export async function generateMetadata({ params }: PageProps<"/[lang]/blog/[slug]">): Promise<Metadata> {
+  const { slug, lang } = await params;
+  if (!hasLocale(lang)) return {};
+  const post = await getPublicPost(slug, lang);
   if (!post) return {};
+  const path = `/blog/${encodeURIComponent(post.slug)}`;
 
   const image = post.cover || "/opengraph-image";
   const title = post.seoTitle || post.title;
@@ -28,12 +32,13 @@ export async function generateMetadata({ params }: PageProps<"/blog/[slug]">): P
     title,
     description,
     keywords: post.keywords,
-    alternates: { canonical: `/blog/${encodeURIComponent(post.slug)}` },
+    alternates: { canonical: localePath(lang, path), languages: languageAlternates(path) },
     openGraph: {
       type: "article",
+      locale: localeMeta[lang].og,
       title,
       description,
-      url: `/blog/${encodeURIComponent(post.slug)}`,
+      url: localePath(lang, path),
       images: [{ url: image, alt: post.title }],
       publishedTime: post.date,
     },
@@ -79,12 +84,15 @@ function Block({ block }: { block: PostBlock }) {
 }
 
 // Isi halaman bergantung pada URL (`params`), jadi dirender di dalam <Suspense>.
-async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["params"] }) {
-  const { slug } = await params;
+async function PostContent({ params }: { params: PageProps<"/[lang]/blog/[slug]">["params"] }) {
+  const { slug, lang: rawLang } = await params;
+  if (!hasLocale(rawLang)) notFound();
+  const lang: Locale = rawLang;
+  const t = getDictionary(lang).blog;
   const [post, posts, settings] = await Promise.all([
-    getPublicPost(slug),
-    getPublicPosts(),
-    getPublicSettings(),
+    getPublicPost(slug, lang),
+    getPublicPosts(lang),
+    getPublicSettings(lang),
   ]);
   if (!post) notFound();
 
@@ -105,8 +113,8 @@ async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["para
 
         <div className="relative mx-auto max-w-4xl px-6">
           <Reveal className="flex items-center justify-between text-sm">
-            <BackLink href="/#blog" className="group inline-flex items-center gap-2 text-secondary transition-colors hover:text-primary">
-              <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:-translate-x-1">←</span> Semua artikel
+            <BackLink href={localePath(lang, "/#blog")} className="group inline-flex items-center gap-2 text-secondary transition-colors hover:text-primary">
+              <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:-translate-x-1">←</span> {t.all}
             </BackLink>
             <span className="font-jp text-secondary">{post.titleJp}</span>
           </Reveal>
@@ -118,12 +126,12 @@ async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["para
 
           <Reveal delay={0.2} className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3 border-t border-line pt-6 text-sm">
             <span>
-              by <span className="font-medium">{settings.name}</span>
+              {t.by} <span className="font-medium">{settings.name}</span>
             </span>
             <time dateTime={post.date} className="text-secondary">
-              {formatDate(post.date)}
+              {formatDateFor(post.date, lang)}
             </time>
-            <span className="text-secondary">{post.readTime}</span>
+            <span className="text-secondary">{readTimeFor(post.readTime, lang)}</span>
           </Reveal>
         </div>
       </section>
@@ -156,20 +164,20 @@ async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["para
       <section className="border-t border-line bg-tertiary py-24 md:py-32">
         <div className="mx-auto max-w-7xl px-6 lg:pl-24">
           <Reveal>
-            <p className="text-xs uppercase tracking-[0.25em] text-secondary">Baca juga</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-secondary">{t.alsoRead}</p>
           </Reveal>
           <div className="mt-10 grid gap-12 md:grid-cols-2 md:gap-10">
             {more.map((p, i) => (
               <Parallax key={p.slug} offset={i === 0 ? 30 : -50} className={i === 1 ? "md:mt-24" : ""}>
                 <Reveal delay={i * 0.1}>
-                  <Link href={`/blog/${p.slug}`} className="group block">
+                  <Link href={localePath(lang, `/blog/${p.slug}`)} className="group block">
                     <div className="overflow-hidden">
                       <div className="transition-transform duration-[1200ms] ease-expo group-hover:scale-105">
                         <ProjectCover project={p} index={posts.indexOf(p)} className="aspect-[16/10] w-full" sizes="(min-width: 768px) 45vw, 90vw" />
                       </div>
                     </div>
                     <p className="mt-5 text-xs text-secondary">
-                      {p.category} · {formatDate(p.date)}
+                      {p.category} · {formatDateFor(p.date, lang)}
                     </p>
                     <h3 className="mt-2 text-2xl font-light leading-snug tracking-tight md:text-3xl">{p.title}</h3>
                   </Link>
@@ -180,12 +188,12 @@ async function PostContent({ params }: { params: PageProps<"/blog/[slug]">["para
         </div>
       </section>
     </main>
-    <ContactFooter settings={settings} />
+    <ContactFooter settings={settings} lang={lang} />
     </>
   );
 }
 
-export default function BlogPostPage({ params }: PageProps<"/blog/[slug]">) {
+export default function BlogPostPage({ params }: PageProps<"/[lang]/blog/[slug]">) {
   return (
     <>
       <ReadingProgress />

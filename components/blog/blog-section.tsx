@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { formatDate, type Post } from "@/lib/posts";
+import type { Post } from "@/lib/posts";
 import { Parallax } from "@/components/motion/parallax";
 import { ParallaxMedia } from "@/components/motion/parallax-media";
 import { Reveal } from "@/components/motion/reveal";
@@ -8,8 +8,10 @@ import { BlogList } from "@/components/blog/blog-list";
 import { Wave } from "@/components/wave";
 import { BlogHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
+import { formatDateFor, getDictionary, localePath, readTimeFor, type Locale } from "@/lib/i18n";
 
-export function BlogSection({ posts }: { posts: Post[] }) {
+export function BlogSection({ posts, lang = "id" }: { posts: Post[]; lang?: Locale }) {
+  const t = getDictionary(lang).blog;
   const [featured, ...rest] = posts;
 
   return (
@@ -25,17 +27,18 @@ export function BlogSection({ posts }: { posts: Post[] }) {
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <BlogHeader
-          label="06 / Tulisan"
-          title="Blog"
+          label={t.label}
+          title={t.title}
           count={posts.length}
-          description="Catatan soal integrasi AI ke produk nyata, cerita perjalanan karier, dan sedikit budaya Jepang di sela-selanya."
-          titleJp="書く"
+          description={t.description}
+          titleJp={t.titleJp}
+          unit={t.unit}
         />
 
         {featured ? (
           <>
         {/* Artikel terbaru */}
-        <Link href={`/blog/${featured.slug}`} className="group mt-16 grid items-center gap-8 md:mt-24 md:grid-cols-12 md:gap-12">
+        <Link href={localePath(lang, `/blog/${featured.slug}`)} className="group mt-16 grid items-center gap-8 md:mt-24 md:grid-cols-12 md:gap-12">
           <Reveal className="md:col-span-7">
             <div className="relative overflow-hidden">
               <ParallaxMedia className="aspect-[16/10]">
@@ -43,17 +46,17 @@ export function BlogSection({ posts }: { posts: Post[] }) {
                   <ProjectCover project={featured} index={0} className="h-full w-full" sizes="(min-width: 768px) 55vw, 90vw" />
                 </div>
               </ParallaxMedia>
-              <span className="absolute bottom-4 right-4 rounded-full bg-white px-3 py-1 text-xs font-medium">Terbaru</span>
+              <span className="absolute bottom-4 right-4 rounded-full bg-white px-3 py-1 text-xs font-medium">{t.latest}</span>
             </div>
           </Reveal>
           <Reveal delay={0.1} className="md:col-span-5">
             <p className="text-xs text-secondary">
-              {featured.category} · {formatDate(featured.date)} · {featured.readTime}
+              {featured.category} · {formatDateFor(featured.date, lang)} · {readTimeFor(featured.readTime, lang)}
             </p>
             <h3 className="mt-4 text-3xl font-light leading-tight tracking-[-0.03em] md:text-5xl">{featured.title}</h3>
             <p className="mt-5 leading-relaxed text-secondary">{featured.excerpt}</p>
             <span className="mt-8 inline-flex items-center gap-2 border-b border-primary pb-0.5 text-sm font-medium">
-              Baca artikel <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">→</span>
+              {t.read} <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">→</span>
             </span>
           </Reveal>
         </Link>
@@ -65,8 +68,8 @@ export function BlogSection({ posts }: { posts: Post[] }) {
         ) : (
           <EmptyState
             kanji="書"
-            title="Belum ada artikel"
-            description="Tulisan pertama lagi disiapin. Nanti isinya soal integrasi AI, cerita karier, dan budaya Jepang."
+            title={t.empty}
+            description={t.emptyDesc}
             className="mt-16 md:mt-24"
           />
         )}

@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { AiBadge, ThinkingDots } from "@/components/ai/typewriter";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 /** Ringkasan artikel buatan AI (dari /api/tldr). */
 export function TldrBox({ slug }: { slug: string }) {
   const [points, setPoints] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { lang, t: dict } = useI18n();
+  const t = dict.tldr;
 
   async function summarize() {
     setError(null);
@@ -17,16 +20,16 @@ export function TldrBox({ slug }: { slug: string }) {
       const res = await fetch("/api/tldr", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug }),
+        body: JSON.stringify({ slug, lang }),
       });
       const data = await res.json();
       if (res.ok && data.points) {
         setPoints(data.points);
       } else {
-        setError(data.error ?? "Gagal bikin ringkasan, coba lagi ya.");
+        setError(data.error ?? t.failed);
       }
     } catch {
-      setError("Koneksi bermasalah, coba lagi ya.");
+      setError(dict.common.connectionError);
     } finally {
       setLoading(false);
     }
@@ -41,14 +44,14 @@ export function TldrBox({ slug }: { slug: string }) {
 
       {!points && (
         <div className="mt-4 flex flex-wrap items-center gap-4">
-          <p className="text-sm text-secondary">Buru-buru? Minta SEA AI ringkasin artikel ini.</p>
+          <p className="text-sm text-secondary">{t.prompt}</p>
           <button
             type="button"
             onClick={summarize}
             disabled={loading}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm text-white disabled:opacity-60"
           >
-            {loading ? <ThinkingDots label="Lagi ngeringkas" /> : "Ringkasin dong"}
+            {loading ? <ThinkingDots label={t.loading} /> : t.button}
           </button>
         </div>
       )}
@@ -56,7 +59,7 @@ export function TldrBox({ slug }: { slug: string }) {
       {error && !loading && !points && <p className="mt-4 text-sm text-secondary">{error}</p>}
 
       {loading && !points && (
-        <div className="mt-6 space-y-3 animate-pulse" aria-busy="true" aria-label="Menyiapkan ringkasan">
+        <div className="mt-6 space-y-3 animate-pulse" aria-busy="true" aria-label={t.preparing}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3">
               <span className="size-2 rounded-full bg-primary/40 shrink-0" />

@@ -5,8 +5,10 @@ import { ActivityRows } from "@/components/activities/activity-rows";
 import { Wave } from "@/components/wave";
 import { ActivitiesHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
+import { getDictionary, type Locale } from "@/lib/i18n";
 
-export function ActivitiesSection({ activities }: { activities: Activity[] }) {
+export function ActivitiesSection({ activities, lang = "id" }: { activities: Activity[]; lang?: Locale }) {
+  const t = getDictionary(lang).activities;
   return (
     <section id="activities" className="relative overflow-hidden bg-white py-28 md:py-40">
       <Wave from="tertiary" />
@@ -20,13 +22,14 @@ export function ActivitiesSection({ activities }: { activities: Activity[] }) {
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <ActivitiesHeader
-          label="05 / Di Luar Kerja"
-          title="Kegiatan"
+          label={t.label}
+          title={t.title}
           count={activities.length}
-          description="Di luar ngoding, saya ikut program industri, jadi fasilitator, dan aktif di kegiatan kampus. Klik fotonya buat lihat ceritanya."
+          description={t.description}
+          unit={t.unit}
         />
 
-        {activities.length === 0 && <EmptyState kanji="活" title="Belum ada kegiatan" className="mt-16 md:mt-24" />}
+        {activities.length === 0 && <EmptyState kanji="活" title={t.empty} className="mt-16 md:mt-24" />}
       </div>
 
       {/* Baris foto selebar layar (di luar container supaya bisa keluar dari tepi) */}

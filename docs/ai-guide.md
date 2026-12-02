@@ -53,7 +53,8 @@ npm run build    # wajib lolos sebelum dianggap selesai
 
 ```
 app/
-  (site)/              halaman publik: /, /blog/[slug], /projects/[slug]
+  (site)/[lang]/       halaman publik per bahasa: /, /blog/[slug], /projects/[slug]
+                       (Indonesia tanpa prefix, /en, /ja; lihat bagian 7a)
   admin/(auth|panel)/  panel admin: login, dashboard, proyek, sertifikasi, kegiatan, artikel,
                        agen-blog, pesan, pengaturan, bantuan, shop/template, shop/pesanan
   api/                 contact, explain, job-match, search, sea, tldr, visit,
@@ -190,7 +191,7 @@ Untuk section baru, **buat varian header baru** di file itu, jangan menyalin var
 ### Hero
 
 `components/hero.tsx`: judul serif di tengah (baris kedua miring), potret tanpa latar
-(`public/images/hero-portrait.webp`, dibuat dari `wyn.jpg` dengan latar putih dihapus), cincin kartu kaca
+(`public/images/hero-portrait-casual.webp`: foto low-angle hitam-putih, langit dihapus; ganti nama file kalau fotonya diganti supaya cache gambar ikut baru), cincin kartu kaca
 yang mengorbit kepala (GSAP ticker), dua kartu samping + garis lengkung + lencana teks berputar
 (hanya ≥1280px), dan catatan di pojok bawah. Animasi masuk menunggu preloader selesai (`useIntro().done`).
 Kalau foto profil diganti, buat ulang potret tanpa latarnya juga.
@@ -247,6 +248,39 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Komentar kode ditulis dalam bahasa Indonesia, singkat, menjelaskan **kenapa**, bukan mengulang kode.
 - Judul template toko: tanpa awalan "Wynnsea" dan tanpa "—".
 
+## 6a. Performa (supaya website tidak terasa berat)
+
+- **Jangan pakai `backdrop-blur` pada elemen yang bergerak/beranimasi** atau yang berada di atas konten yang bergerak
+  (kartu orbit hero, kartu parallax, form di footer). Blur dihitung ulang tiap frame dan paling memberatkan. Pakai latar
+  hampir solid (`bg-white/95`). Blur boleh untuk overlay yang hanya muncul sesaat (modal, lightbox, panel chat) dan navbar (`backdrop-blur-md`, bukan `-xl`).
+- Animasi yang berjalan terus (ticker GSAP, rotasi `repeat: -1`) **dijeda saat section tidak terlihat** (ScrollTrigger `onToggle`).
+- Gambar lokal (`/images/...`) lewat `next/image` **tanpa** `unoptimized` supaya otomatis dikecilkan sesuai `sizes`.
+  `unoptimized` hanya untuk URL luar (Supabase Storage).
+- Library besar yang tidak dibutuhkan untuk tampilan pertama dimuat dengan `import()` saat dipakai
+  (contoh: klien Supabase di `site-settings-provider` dan `command-palette`).
+- Font: hanya muat gaya yang dipakai (Lora tanpa italic); font yang baru terlihat setelah scroll pakai `preload: false`.
+- Animasi: GSAP untuk scroll/pin/ticker, `motion` untuk animasi masuk/hover. Jangan menambah library animasi ketiga.
+
+## 7a. Multi bahasa (Indonesia, Inggris, Jepang)
+
+- URL: Indonesia di `/` (tanpa prefix), Inggris di `/en/...`, Jepang di `/ja/...`. Halaman ada di
+  `app/(site)/[lang]/`. `proxy.ts` menulis ulang URL tanpa prefix ke `/id/...` dan mengalihkan `/id/...` ke versi tanpa prefix.
+- **Teks UI tidak boleh di-hardcode.** Semua teks ada di `lib/i18n/dictionaries/{id,en,ja}.ts`.
+  `id.ts` adalah sumber kebenaran; `en.ts` dan `ja.ts` wajib punya kunci yang sama (dicek TypeScript).
+  Tambah teks baru = tambah kunci di ketiga file, dengan terjemahan yang natural (EN: santai, "I"; JA: です・ます yang tidak kaku).
+- Komponen client: `const { lang, t, href } = useI18n()` dari `components/providers/i18n-provider.tsx`.
+  Komponen server: terima prop `lang`, lalu `getDictionary(lang)` dari `lib/i18n`. Placeholder `{nama}` diisi dengan `fmt()`.
+- Link internal selalu lewat `href("/projects/x")` (client) atau `localePath(lang, "/projects/x")` (server). Jangan menulis `"/projects/x"` langsung.
+- Tanggal: `formatDateFor(date, lang)`. Waktu baca: `readTimeFor(post.readTime, lang)`.
+- Konten database diterjemahkan Gemini dan disimpan di kolom `i18n` (`{ en: {...}, ja: {...}, _hash }`).
+  Daftar kolom yang diterjemahkan ada di `lib/i18n/content.ts`. Fungsi `getPublic*()` di `lib/public-api.ts` menerima `lang`
+  dan memakai bahasa Indonesia kalau terjemahan belum ada. Terjemahan dibuat otomatis saat konten disimpan di admin
+  (`/api/admin/translate`), bisa diisi massal di Admin → Pengaturan → Website, dan bisa diedit manual (JSON) di form.
+  Tabel baru yang tampil di website juga perlu kolom `i18n` dan didaftarkan di `TRANSLATABLE_FIELDS`.
+- Fitur AI menerima `lang` di body request dan menambahkan `languageInstruction(lang)` (`lib/ai/language.ts`) ke prompt.
+- Tampilan Jepang: huruf Jepang memakai Mincho lewat fallback font (lihat `html[lang="ja"]` di `globals.css`) dan
+  tidak memakai italic. Kalau judul terlalu lebar dalam bahasa Jepang, kecilkan ukurannya khusus `lang === "ja"`.
+
 ## 8. Resep umum
 
 **Menambah proyek** (termasuk aplikasi Flutter)
@@ -264,7 +298,8 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 
 Sebelum bilang selesai:
 1. `npm run lint`, `npx tsc --noEmit`, dan `npm run build` lolos.
-2. Tampilan dicek di lebar **390, 768, 1024, dan 1440 px**: tidak ada scroll horizontal, teks tidak bertumpuk, navbar muat.
+2. Tampilan dicek di lebar **390, 768, 1024, dan 1440 px**, minimal di `/` dan `/en` (plus `/ja` kalau ada teks panjang):
+   tidak ada scroll horizontal, teks tidak bertumpuk, navbar muat di ketiga bahasa.
 3. Cek kontras: teks `accent` tidak dipakai di atas putih.
 4. Kalau ada migrasi, beri tahu user nama filenya dan bahwa SQL harus dijalankan manual.
 5. Laporkan apa adanya: kalau ada yang gagal atau dilewati, katakan.

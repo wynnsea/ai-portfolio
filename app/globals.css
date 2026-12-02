@@ -189,6 +189,24 @@ body:has([data-site]) h3 {
   font-weight: 400;
   letter-spacing: -0.01em;
 }
+/*
+ * Versi bahasa Jepang (/ja): font latin tetap sama, huruf Jepang jatuh ke Mincho (serif) supaya
+ * senada dengan Instrument Serif/Lora, bukan gothic bawaan sistem. Miring dimatikan untuk huruf Jepang.
+ */
+html[lang="ja"] body:has([data-site]) {
+  font-family: var(--font-serif), var(--font-jp);
+  line-break: strict;
+}
+html[lang="ja"] body:has([data-site]) :is(h1, h2) {
+  font-family: var(--font-display), var(--font-jp);
+}
+html[lang="ja"] body:has([data-site]) h3 {
+  font-family: var(--font-heading), var(--font-jp);
+}
+html[lang="ja"] body:has([data-site]) .font-sans {
+  font-family: var(--font-sans), var(--font-jp);
+}
+
 /* Teks Jepang & kode tetap memakai fontnya sendiri */
 body:has([data-site]) .font-jp {
   font-family: var(--font-jp);

@@ -10,14 +10,16 @@ import { JobMatchSection } from "@/components/ai/job-match-section";
 import { EcosystemSection } from "@/components/ecosystem-section";
 import { ContactFooter } from "@/components/contact-footer";
 import { getPublicActivities, getPublicCertifications, getPublicPosts, getPublicProjects, getPublicSettings } from "@/lib/public-api";
+import { hasLocale, type Locale } from "@/lib/i18n/config";
+import { notFound } from "next/navigation";
 
-async function HomeContent() {
+async function HomeContent({ lang }: { lang: Locale }) {
   const [projects, certifications, activities, posts, settings] = await Promise.all([
-    getPublicProjects(),
-    getPublicCertifications(),
-    getPublicActivities(),
-    getPublicPosts(),
-    getPublicSettings(),
+    getPublicProjects(lang),
+    getPublicCertifications(lang),
+    getPublicActivities(lang),
+    getPublicPosts(lang),
+    getPublicSettings(lang),
   ]);
 
   return (
@@ -30,23 +32,25 @@ async function HomeContent() {
           covers={projects.filter((p) => p.cover).map((p) => ({ src: p.cover!, title: p.title }))}
         />
         <Statement />
-        <AboutSection settings={settings} />
-        <ProjectsSection projects={projects} />
-        <CertificationsSection certifications={certifications} />
-        <ActivitiesSection activities={activities} />
-        <BlogSection posts={posts} />
+        <AboutSection settings={settings} lang={lang} />
+        <ProjectsSection projects={projects} lang={lang} />
+        <CertificationsSection certifications={certifications} lang={lang} />
+        <ActivitiesSection activities={activities} lang={lang} />
+        <BlogSection posts={posts} lang={lang} />
         <JobMatchSection />
-        <EcosystemSection />
+        <EcosystemSection lang={lang} />
       </main>
-      <ContactFooter settings={settings} />
+      <ContactFooter settings={settings} lang={lang} />
     </>
   );
 }
 
-export default function Home() {
+export default async function Home({ params }: PageProps<"/[lang]">) {
+  const { lang } = await params;
+  if (!hasLocale(lang)) notFound();
   return (
     <Suspense fallback={null}>
-      <HomeContent />
+      <HomeContent lang={lang} />
     </Suspense>
   );
 }

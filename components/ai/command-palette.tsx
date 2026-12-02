@@ -6,8 +6,9 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { SearchItem } from "@/lib/ai/types";
 import { AiBadge } from "@/components/ai/typewriter";
-import { getPublicPosts, getPublicProjects } from "@/lib/public-api";
 import { buildSearchIndex } from "@/lib/ai/search-index";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
 
 // Pencarian lokal instan + pencarian semantik RAG berbasis embeddings (/api/search).
 const SYNONYMS: Record<string, string[]> = {
@@ -31,8 +32,6 @@ const SYNONYMS: Record<string, string[]> = {
   proyek: ["project"],
 };
 
-// Label tampilan untuk jenis hasil pencarian
-const TYPE_LABEL: Record<SearchItem["type"], string> = { Project: "Proyek", Blog: "Blog", Section: "Bagian" };
 
 // Kata sambung yang diabaikan supaya kalimat bebas tetap bisa dicari
 const STOPWORDS = new Set(["yang", "pakai", "pake", "soal", "tentang", "dan", "di", "ke", "buat", "untuk", "dengan", "ada", "aja", "apa", "gimana", "the", "a"]);
@@ -59,6 +58,11 @@ function score(item: SearchItem, query: string) {
 /** Pencarian ⌘K / Ctrl+K untuk project, artikel, dan section (Hybrid Local + RAG Embeddings). */
 export function CommandPalette({ items }: { items: SearchItem[] }) {
   const [searchItems, setSearchItems] = useState(items);
+  // Dipakai di callback fetch semantik tanpa membuat efeknya ikut jalan ulang saat indeks berubah
+  const searchItemsRef = useRef(items);
+  useEffect(() => {
+    searchItemsRef.current = searchItems;
+  }, [searchItems]);
   // Hasil semantik disimpan bersama query-nya, jadi hasil lama otomatis diabaikan saat query berubah
   const [semantic, setSemantic] = useState<{ query: string; items: SearchItem[] } | null>(null);
   const [open, setOpen] = useState(false);
@@ -68,20 +72,32 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
   const router = useRouter();
   const pathname = usePathname();
   const lenis = useLenis();
+  const { lang, t } = useI18n();
+
+  // Proyek & artikel untuk pencarian baru diambil saat palette pertama kali dibuka,
+  // supaya klien Supabase tidak ikut dimuat di awal halaman
+  const loadedLang = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!open || loadedLang.current === lang) return;
+    loadedLang.current = lang;
     let activeFlag = true;
-    Promise.all([getPublicProjects(), getPublicPosts()])
+    let finished = false;
+    import("@/lib/public-api")
+      .then(({ getPublicPosts, getPublicProjects }) => Promise.all([getPublicProjects(lang), getPublicPosts(lang)]))
       .then(([projects, posts]) => {
-        if (activeFlag) setSearchItems(buildSearchIndex(projects, posts));
+        finished = true;
+        if (activeFlag) setSearchItems(buildSearchIndex(projects, posts, lang));
       })
       .catch((error: unknown) => {
         console.error("Gagal memuat indeks pencarian portfolio dari API.", error);
       });
     return () => {
       activeFlag = false;
+      // Ditutup sebelum data datang: coba lagi saat dibuka berikutnya
+      if (!finished) loadedLang.current = null;
     };
-  }, []);
+  }, [lang, open]);
 
   // Panggil pencarian semantik RAG di server saat user mengetik
   useEffect(() => {
@@ -100,7 +116,13 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
         .then((res) => (res.ok ? res.json() : null))
         .then((data: { items?: SearchItem[] } | null) => {
           if (data?.items) {
-            setSemantic({ query: trimmed, items: data.items });
+            // Hasil semantik dari server berbahasa Indonesia & tanpa prefix: samakan dengan item lokal
+            // yang sudah diterjemahkan (berdasarkan href), atau setidaknya beri prefix bahasa.
+            const localized = data.items.map((item) => {
+              const href = localePath(lang, item.href);
+              return searchItemsRef.current.find((local) => local.href === href) ?? { ...item, href };
+            });
+            setSemantic({ query: trimmed, items: localized });
           }
         })
         .catch(() => {
@@ -112,7 +134,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, query]);
+  }, [open, query, lang]);
 
   const semanticResults = semantic && semantic.query === query.trim() ? semantic.items : null;
 
@@ -176,8 +198,9 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
 
   function go(item: SearchItem) {
     close();
-    const hash = item.href.startsWith("/#") ? item.href.slice(1) : null;
-    if (hash && pathname === "/") lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });
+    const { path } = splitLocale(item.href.split("#")[0] || "/");
+    const hash = item.href.includes("#") && path === "/" ? `#${item.href.split("#")[1]}` : null;
+    if (hash && isHomePath(pathname)) lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });
     else router.push(item.href);
   }
 
@@ -194,7 +217,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
         >
           <motion.div
             role="dialog"
-            aria-label="Cari"
+            aria-label={t.search.aria}
             data-lenis-prevent
             initial={{ opacity: 0, y: -12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -223,15 +246,15 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
                   }
                   if (e.key === "Enter" && results[active]) go(results[active]);
                 }}
-                placeholder={'Coba "sistem rekrutmen minori" atau "sertifikat bahasa jepang"'}
-                aria-label="Kata kunci pencarian"
+                placeholder={t.search.placeholder}
+                aria-label={t.search.inputAria}
                 className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-secondary"
               />
               <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-secondary">ESC</kbd>
             </div>
 
             <ul className="max-h-[50vh] overflow-y-auto p-2">
-              {results.length === 0 && <li className="px-4 py-8 text-center text-sm text-secondary">Gak ketemu nih. Coba kata lain atau tanya SEA AI.</li>}
+              {results.length === 0 && <li className="px-4 py-8 text-center text-sm text-secondary">{t.search.empty}</li>}
               {results.map((item, i) => (
                 <li key={item.href}>
                   <button
@@ -240,7 +263,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
                     onClick={() => go(item)}
                     className={`flex w-full items-start gap-4 rounded-xl px-4 py-3 text-left transition-colors ${i === active ? "bg-tertiary" : ""}`}
                   >
-                    <span className="mt-0.5 w-14 shrink-0 text-[10px] uppercase tracking-[0.15em] text-secondary">{TYPE_LABEL[item.type]}</span>
+                    <span className="mt-0.5 w-14 shrink-0 text-[10px] uppercase tracking-[0.15em] text-secondary">{t.search.types[item.type]}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{item.title}</span>
                       <span className="block truncate text-xs text-secondary">{item.subtitle}</span>
@@ -252,7 +275,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
             </ul>
 
             <div className="flex items-center justify-between border-t border-line px-5 py-3 text-xs text-secondary">
-              <span>↑↓ pilih · ↵ buka</span>
+              <span>{t.search.hint}</span>
               <AiBadge />
             </div>
           </motion.div>

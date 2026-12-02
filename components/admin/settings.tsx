@@ -8,6 +8,7 @@ import { site } from "@/lib/site";
 import { getSettings, updatePassword, updateSettings, uploadFile, type SiteSettings } from "@/lib/admin/api";
 import { isSupabaseConfigured, supabaseHost } from "@/lib/supabase/client";
 import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, useToast } from "@/components/admin/ui";
+import { TranslatePanel } from "@/components/admin/translate-panel";
 
 const tabs = [
   { id: "profil", label: "Profil", icon: User },
@@ -449,6 +450,8 @@ export function Settings() {
             <div className="flex justify-end pt-2">
               <Button onClick={() => void saveWebsite()}>Simpan pengaturan website</Button>
             </div>
+
+            <TranslatePanel />
           </Card>
         )}
 

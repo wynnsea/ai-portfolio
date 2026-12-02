@@ -7,6 +7,8 @@ import type { Certification } from "@/lib/certifications";
 import type { Post, PostBlock } from "@/lib/posts";
 import { resolveProjectScope, resolveProjectStage, type CoverTone, type Project, type ProjectScope, type ProjectStage } from "@/lib/projects";
 import { getPublicClient } from "@/lib/supabase/client";
+import { localizeRow, type I18nColumn, type TranslatableTable } from "@/lib/i18n/content";
+import type { Locale } from "@/lib/i18n/config";
 
 export type SiteSettings = {
   brand: string;
@@ -28,6 +30,8 @@ export type SiteSettings = {
 // ---------------------------------------------------------------------------
 
 type ProjectRow = {
+  // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
+  i18n?: I18nColumn;
   slug: string;
   title: string;
   title_jp: string;
@@ -53,6 +57,8 @@ type ProjectRow = {
 };
 
 type CertificationRow = {
+  // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
+  i18n?: I18nColumn;
   title: string;
   title_jp: string;
   kanji: string;
@@ -67,6 +73,8 @@ type CertificationRow = {
 };
 
 type ActivityRow = {
+  // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
+  i18n?: I18nColumn;
   title: string;
   role: string;
   organizer: string;
@@ -81,6 +89,8 @@ type ActivityRow = {
 };
 
 type PostRow = {
+  // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
+  i18n?: I18nColumn;
   slug: string;
   title: string;
   title_jp: string;
@@ -99,6 +109,8 @@ type PostRow = {
 };
 
 type SettingsRow = {
+  // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
+  i18n?: I18nColumn;
   brand: string;
   name: string;
   name_jp: string | null;
@@ -225,46 +237,49 @@ function fail(what: string, error: { message: string }): never {
 
 // ---------------------------------------------------------------------------
 // Fungsi publik
+// `lang`: bahasa tampilan. Selain "id", kolom yang sudah diterjemahkan ditimpa dari kolom i18n.
 // ---------------------------------------------------------------------------
 
-export async function getPublicProjects(): Promise<Project[]> {
+const loc = <T extends { i18n?: I18nColumn }>(table: TranslatableTable, lang: Locale) => (row: T) => localizeRow(row, table, lang);
+
+export async function getPublicProjects(lang: Locale = "id"): Promise<Project[]> {
   const { data, error } = await getPublicClient().from("projects").select("*").order("id");
   if (error) fail("proyek", error);
-  return (data as ProjectRow[]).map(toProject);
+  return (data as ProjectRow[]).map(loc<ProjectRow>("projects", lang)).map(toProject);
 }
 
-export async function getPublicProject(slug: string): Promise<Project | null> {
+export async function getPublicProject(slug: string, lang: Locale = "id"): Promise<Project | null> {
   const { data, error } = await getPublicClient().from("projects").select("*").eq("slug", slug).maybeSingle();
   if (error) fail("proyek", error);
-  return data ? toProject(data as ProjectRow) : null;
+  return data ? toProject(localizeRow(data as ProjectRow, "projects", lang)) : null;
 }
 
-export async function getPublicCertifications(): Promise<Certification[]> {
+export async function getPublicCertifications(lang: Locale = "id"): Promise<Certification[]> {
   const { data, error } = await getPublicClient().from("certifications").select("*").order("id");
   if (error) fail("sertifikasi", error);
-  return (data as CertificationRow[]).map(toCertification);
+  return (data as CertificationRow[]).map(loc<CertificationRow>("certifications", lang)).map(toCertification);
 }
 
-export async function getPublicActivities(): Promise<Activity[]> {
+export async function getPublicActivities(lang: Locale = "id"): Promise<Activity[]> {
   const { data, error } = await getPublicClient().from("activities").select("*").order("id");
   if (error) fail("kegiatan", error);
-  return (data as ActivityRow[]).map(toActivity);
+  return (data as ActivityRow[]).map(loc<ActivityRow>("activities", lang)).map(toActivity);
 }
 
-export async function getPublicPosts(): Promise<Post[]> {
+export async function getPublicPosts(lang: Locale = "id"): Promise<Post[]> {
   const { data, error } = await getPublicClient().from("posts").select("*").order("date", { ascending: false });
   if (error) fail("artikel", error);
-  return (data as PostRow[]).map(toPost);
+  return (data as PostRow[]).map(loc<PostRow>("posts", lang)).map(toPost);
 }
 
-export async function getPublicPost(slug: string): Promise<Post | null> {
+export async function getPublicPost(slug: string, lang: Locale = "id"): Promise<Post | null> {
   const { data, error } = await getPublicClient().from("posts").select("*").eq("slug", slug).maybeSingle();
   if (error) fail("artikel", error);
-  return data ? toPost(data as PostRow) : null;
+  return data ? toPost(localizeRow(data as PostRow, "posts", lang)) : null;
 }
 
-export async function getPublicSettings(): Promise<SiteSettings> {
+export async function getPublicSettings(lang: Locale = "id"): Promise<SiteSettings> {
   const { data, error } = await getPublicClient().from("settings").select("*").eq("id", 1).single();
   if (error) fail("pengaturan", error);
-  return toSettings(data as SettingsRow);
+  return toSettings(localizeRow(data as SettingsRow, "settings", lang));
 }

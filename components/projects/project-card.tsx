@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { Project } from "@/lib/projects";
 import { ProjectCover } from "@/components/projects/project-cover";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 export function ProjectStageChip({ stage }: { stage: Project["stage"] }) {
   const isLive = stage === "Live";
@@ -34,10 +37,11 @@ export function HorizontalProjectCard({
   rotateClass = "",
   staggerClass = "",
 }: HorizontalProjectCardProps) {
+  const { t, href } = useI18n();
   return (
     <div className={`shrink-0 transition-transform duration-700 ease-expo ${staggerClass} ${cardClass}`}>
       <Link
-        href={`/projects/${project.slug}`}
+        href={href(`/projects/${project.slug}`)}
         className={`group block transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${rotateClass}`}
       >
         <div className="relative max-h-[42svh] overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.35)]">
@@ -52,7 +56,7 @@ export function HorizontalProjectCard({
           </div>
 
           <span className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 scale-0 place-items-center rounded-full bg-white text-xs font-medium uppercase tracking-[0.2em] text-primary transition-transform duration-500 ease-expo group-hover:scale-100 md:size-24">
-            Lihat
+            {t.common.view}
           </span>
         </div>
 

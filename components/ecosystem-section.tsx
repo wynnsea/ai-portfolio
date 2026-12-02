@@ -4,6 +4,9 @@ import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { Wave } from "@/components/wave";
 import { EcosystemHeader } from "@/components/section-headers";
+import { fmt, getDictionary, type Dictionary, type Locale } from "@/lib/i18n";
+
+type EcoText = Dictionary["ecosystem"];
 
 // Susunan kartu di desktop (12 kolom): produk utama lebih lebar, sisanya bergantian
 const spans: Record<string, string> = {
@@ -13,7 +16,7 @@ const spans: Record<string, string> = {
   portfolio: "lg:col-span-7",
 };
 
-function StatusChip({ status }: { status: EcosystemProduct["status"] }) {
+function StatusChip({ status, t }: { status: EcosystemProduct["status"]; t: EcoText }) {
   const tone =
     status === "Live"
       ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
@@ -23,13 +26,13 @@ function StatusChip({ status }: { status: EcosystemProduct["status"] }) {
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ${tone}`}>
       {status === "Live" && <span aria-hidden className="size-1.5 rounded-full bg-emerald-500" />}
-      {status}
+      {status === "Live" ? t.status.live : status === "Open source" ? t.status.openSource : t.status.here}
     </span>
   );
 }
 
 /** Screenshot dalam bingkai jendela browser */
-function BrowserShot({ product }: { product: EcosystemProduct }) {
+function BrowserShot({ product, t }: { product: EcosystemProduct; t: EcoText }) {
   return (
     <div className="overflow-hidden rounded-xl bg-white ring-1 ring-line">
       <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
@@ -41,7 +44,7 @@ function BrowserShot({ product }: { product: EcosystemProduct }) {
       <div className="relative aspect-[16/10] overflow-hidden">
         <Image
           src={product.image!}
-          alt={`Tampilan ${product.name}`}
+          alt={fmt(t.shotAlt, { name: product.name })}
           fill
           sizes="(min-width: 1024px) 50vw, 90vw"
           className="object-cover object-top transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.03]"
@@ -51,7 +54,7 @@ function BrowserShot({ product }: { product: EcosystemProduct }) {
   );
 }
 
-function ProductCard({ product, index }: { product: EcosystemProduct; index: number }) {
+function ProductCard({ product, index, t }: { product: EcosystemProduct; index: number; t: EcoText }) {
   const isHere = !product.href;
   const body = (
     <>
@@ -69,12 +72,12 @@ function ProductCard({ product, index }: { product: EcosystemProduct; index: num
           <h3 className="mt-2 text-2xl font-light tracking-[-0.03em] md:text-3xl">{product.name}</h3>
           <p className="mt-1 truncate text-xs text-secondary">{product.domain}</p>
         </div>
-        <StatusChip status={product.status} />
+        <StatusChip status={product.status} t={t} />
       </div>
 
       {product.image ? (
         <div className="relative mt-6">
-          <BrowserShot product={product} />
+          <BrowserShot product={product} t={t} />
         </div>
       ) : null}
 
@@ -109,7 +112,7 @@ function ProductCard({ product, index }: { product: EcosystemProduct; index: num
       {isHere ? (
         <div className={cardClass}>{body}</div>
       ) : (
-        <a href={product.href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={`${product.name}: ${product.cta ?? "buka"} (tab baru)`}>
+        <a href={product.href} target="_blank" rel="noopener noreferrer" className={cardClass} aria-label={fmt(t.openAria, { name: product.name, cta: product.cta ?? t.open })}>
           {body}
         </a>
       )}
@@ -117,7 +120,13 @@ function ProductCard({ product, index }: { product: EcosystemProduct; index: num
   );
 }
 
-export function EcosystemSection() {
+export function EcosystemSection({ lang = "id" }: { lang?: Locale } = {}) {
+  const t = getDictionary(lang).ecosystem;
+  // Teks produk (ringkasan, tag, tombol) diambil dari kamus sesuai bahasa
+  const products = ecosystem.map((p) => {
+    const tr = t.products[p.id as keyof EcoText["products"]];
+    return tr ? { ...p, summary: tr.summary, tags: [...tr.tags], cta: tr.cta || undefined } : p;
+  });
   return (
     <section id="ecosystem" className="relative overflow-hidden bg-tertiary py-28 md:py-40">
       <Wave from="white" />
@@ -131,17 +140,17 @@ export function EcosystemSection() {
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <EcosystemHeader
-          label="08 / Wynnsea"
-          title="Ekosistem"
+          label={t.label}
+          title={t.title}
           count={ecosystem.length}
-          description="Wynnsea bukan cuma portfolio. Ini kumpulan produk yang saya bangun dan rawat sendiri, dari toko template sampai pemutar musik, dan semuanya bisa kamu coba."
+          description={t.description}
           center="港"
           satellites={ecosystem.filter((p) => p.id !== "portfolio").map((p) => p.kanji)}
         />
 
         <div className="mt-16 grid grid-cols-1 gap-5 md:mt-24 lg:grid-cols-12">
-          {ecosystem.map((product, i) => (
-            <ProductCard key={product.id} product={product} index={i} />
+          {products.map((product, i) => (
+            <ProductCard key={product.id} product={product} index={i} t={t} />
           ))}
         </div>
       </div>

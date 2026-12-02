@@ -12,16 +12,17 @@ import { SampleJobPicker } from "@/components/ai/sample-job-picker";
 import { AiBadge, Typewriter } from "@/components/ai/typewriter";
 import { JobMatchHeader } from "@/components/section-headers";
 import { Wave } from "@/components/wave";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { fmt } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n";
+
+type JmText = Dictionary["jobMatch"];
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
-// Analisis Gemini butuh sekitar 3–6 detik, jadi tiap langkah tampil 1,5 detik
-const steps = [
-  "Baca deskripsi lowongan",
-  "Misahin syarat wajib dan nilai plus",
-  "Nyocokin sama profil keahlian",
-  "Ngitung skor dan nyari proyek bukti",
-];
+// Analisis Gemini butuh sekitar 3–6 detik, jadi tiap langkah (t.steps, 4 langkah) tampil 1,5 detik
+const STEP_COUNT = 4;
 const STEP_MS = 1500;
 const MAX_CHARS = 6000; // sama dengan batas di /api/job-match
 
@@ -29,19 +30,13 @@ const MAX_CHARS = 6000; // sama dengan batas di /api/job-match
 const QUICK_SAMPLE_IDS = ["junior-ai", "fullstack-ai", "senior-ml", "perawat"];
 const quickSamples = QUICK_SAMPLE_IDS.map((id) => SAMPLE_JOBS.find((j) => j.id === id)).filter((j) => j !== undefined);
 
-const howItWorks = [
-  { no: "01", title: "Tempel lowongan", desc: "Deskripsi posisi apa pun, bahasa Indonesia atau Inggris." },
-  { no: "02", title: "SEA AI baca syaratnya", desc: "Memisahkan syarat wajib, nilai plus, dan level senioritas." },
-  { no: "03", title: "Skor yang transparan", desc: "Dihitung dari profil skill, bukan tebakan AI. Lengkap dengan buktinya." },
-];
-
-function verdict(score: number): string {
-  if (score >= 75) return "Cocok banget";
-  if (score >= 50) return "Cukup cocok";
-  return "Kurang cocok";
+function verdict(score: number, t: JmText): string {
+  if (score >= 75) return t.verdictHigh;
+  if (score >= 50) return t.verdictMid;
+  return t.verdictLow;
 }
 
-function ScoreRing({ score }: { score: number }) {
+function ScoreRing({ score, label }: { score: number; label: string }) {
   const r = 52;
   const c = 2 * Math.PI * r;
   return (
@@ -74,7 +69,7 @@ function ScoreRing({ score }: { score: number }) {
             {score}
             <span className="text-xl text-white/60">%</span>
           </p>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">cocok</p>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">{label}</p>
         </div>
       </div>
     </div>
@@ -94,7 +89,7 @@ function UnsureRing({ label }: { label: string }) {
 }
 
 /** Pratinjau samar bentuk hasil, tampil sebelum ada analisis. */
-function IdlePreview() {
+function IdlePreview({ t }: { t: JmText }) {
   return (
     <motion.div key="idle" exit={{ opacity: 0 }} className="relative flex h-full min-h-105 flex-col">
       <div aria-hidden className="pointer-events-none select-none space-y-6 opacity-[0.18] blur-[1px]">
@@ -121,9 +116,9 @@ function IdlePreview() {
           <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
             <Sparkles className="size-5 text-accent" />
           </span>
-          <p className="mt-4 text-lg font-light">Hasil analisis muncul di sini</p>
+          <p className="mt-4 text-lg font-light">{t.idleTitle}</p>
           <p className="mt-2 text-sm leading-relaxed text-white/55">
-            Tempel deskripsi lowongan di kiri, atau coba salah satu contoh kalau belum punya.
+            {t.idleBody}
           </p>
         </div>
       </div>
@@ -141,6 +136,11 @@ export function JobMatchSection() {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const lenis = useLenis();
+  const { lang, t: dict, href } = useI18n();
+  const t = dict.jobMatch;
+  const ownerName = useSiteSettings().name;
+  const steps = t.steps;
+  const howItWorks = t.howItWorks.map((item, i) => ({ ...item, no: String(i + 1).padStart(2, "0") }));
 
   // Rincian (skill cocok, gap, project) hanya untuk lowongan yang dinilai: sebidang dan datanya cukup
   const judged = !!result && !result.outOfField && !result.lowConfidence;
@@ -157,19 +157,19 @@ export function JobMatchSection() {
       const y = window.scrollY + resultRef.current.getBoundingClientRect().top - 88;
       lenis?.scrollTo(y, { duration: 1.1 });
     }
-    const timer = setInterval(() => setStep((s) => Math.min(s + 1, steps.length - 1)), STEP_MS);
+    const timer = setInterval(() => setStep((s) => Math.min(s + 1, STEP_COUNT - 1)), STEP_MS);
     try {
       const res = await fetch("/api/job-match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jd }),
+        body: JSON.stringify({ jd, lang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       setResult(data);
       setStatus("done");
     } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : "Gagal menganalisis, coba lagi ya.");
+      setError(e instanceof Error && e.message ? e.message : t.failed);
       setStatus("error");
     } finally {
       clearInterval(timer);
@@ -201,11 +201,11 @@ export function JobMatchSection() {
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <JobMatchHeader
-          label="07 / Untuk Rekruter"
+          label={t.label}
           badge={<AiBadge label="SEA AI" />}
-          left="Job"
-          right="Match"
-          description="Lagi buka lowongan? Tempel deskripsinya, SEA AI cek seberapa cocok saya sama posisinya, lengkap sama proyek yang relevan."
+          left={t.left}
+          right={t.right}
+          description={t.description}
         />
 
         {/* Cara kerja */}
@@ -228,7 +228,7 @@ export function JobMatchSection() {
             <div className="flex flex-col bg-linear-to-b from-white to-tertiary/70 p-5 sm:p-7 lg:col-span-5">
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="jd" className="text-xs uppercase tracking-[0.2em] text-secondary">
-                  Deskripsi lowongan
+                  {t.inputLabel}
                 </label>
                 <div className="flex items-center gap-1">
                   {jd ? (
@@ -240,7 +240,7 @@ export function JobMatchSection() {
                       }}
                       className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-secondary transition-colors hover:bg-white hover:text-primary"
                     >
-                      <X className="size-3.5" /> Hapus
+                      <X className="size-3.5" /> {t.clear}
                     </button>
                   ) : (
                     <button
@@ -248,7 +248,7 @@ export function JobMatchSection() {
                       onClick={pasteFromClipboard}
                       className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-secondary transition-colors hover:bg-white hover:text-primary"
                     >
-                      <ClipboardPaste className="size-3.5" /> Tempel
+                      <ClipboardPaste className="size-3.5" /> {t.paste}
                     </button>
                   )}
                 </div>
@@ -271,18 +271,18 @@ export function JobMatchSection() {
                     }
                   }}
                   maxLength={MAX_CHARS}
-                  placeholder={"Contoh:\nKami mencari Junior AI Engineer yang paham integrasi LLM API, RAG, dan Next.js…"}
+                  placeholder={t.placeholder}
                   rows={10}
                   className="block h-full min-h-60 w-full resize-none rounded-2xl bg-transparent p-4 pb-9 text-sm leading-relaxed outline-none placeholder:text-secondary/50"
                 />
                 <span className="pointer-events-none absolute bottom-3 right-4 text-[10px] tabular-nums text-secondary/60">
-                  {jd.length.toLocaleString("id-ID")} / {MAX_CHARS.toLocaleString("id-ID")}
+                  {jd.length.toLocaleString(lang)} / {MAX_CHARS.toLocaleString(lang)}
                 </span>
               </div>
 
               {/* Contoh cepat */}
               <div className="mt-4">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-secondary/80">Belum punya lowongan? Coba contoh</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-secondary/80">{t.tryExample}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {quickSamples.map((job) => (
                     <button
@@ -309,7 +309,7 @@ export function JobMatchSection() {
                     }}
                     className="rounded-full px-3 py-1.5 text-xs text-secondary underline-offset-4 hover:text-primary hover:underline"
                   >
-                    Contoh lain…
+                    {t.moreExamples}
                   </SampleJobPicker>
                 </div>
               </div>
@@ -322,17 +322,17 @@ export function JobMatchSection() {
               >
                 {status === "loading" ? (
                   <>
-                    <Loader2 className="size-4 animate-spin" /> Lagi dianalisis…
+                    <Loader2 className="size-4 animate-spin" /> {t.analyzing}
                   </>
                 ) : (
                   <>
-                    Cek kecocokan
+                    {t.check}
                     <ArrowRight className="size-4 transition-transform duration-500 ease-expo group-hover:translate-x-1" />
                   </>
                 )}
               </button>
               <p className="mt-3 text-center text-[11px] text-secondary/80">
-                Ctrl/⌘ + Enter untuk cek cepat · Jangan tempel informasi rahasia.
+                {t.hint}
               </p>
             </div>
 
@@ -347,11 +347,11 @@ export function JobMatchSection() {
 
               <div className="relative h-full" aria-live="polite">
                 <AnimatePresence mode="wait">
-                  {status === "idle" && <IdlePreview />}
+                  {status === "idle" && <IdlePreview t={t} />}
 
                   {status === "loading" && (
                     <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-105 flex-col justify-center">
-                      <p className="text-xs uppercase tracking-[0.2em] text-white/50">SEA AI lagi kerja</p>
+                      <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.working}</p>
                       <ol className="mt-6 space-y-4">
                         {steps.map((label, i) => {
                           const state = i < step ? "done" : i === step ? "current" : "pending";
@@ -383,7 +383,7 @@ export function JobMatchSection() {
                         <motion.div
                           className="h-full rounded-full bg-linear-to-r from-white to-accent"
                           initial={{ width: "8%" }}
-                          animate={{ width: `${((step + 1) / steps.length) * 92}%` }}
+                          animate={{ width: `${((step + 1) / STEP_COUNT) * 92}%` }}
                           transition={{ duration: 0.8, ease }}
                         />
                       </div>
@@ -398,7 +398,7 @@ export function JobMatchSection() {
                         </span>
                         <p className="mt-4 text-sm leading-relaxed text-white/80">{error}</p>
                         <button type="button" onClick={analyze} className="mt-5 rounded-full bg-white px-4 py-2 text-xs font-medium text-primary">
-                          Coba lagi
+                          {t.retry}
                         </button>
                       </div>
                     </motion.div>
@@ -408,16 +408,16 @@ export function JobMatchSection() {
                     <motion.div key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }} className="space-y-7">
                       <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                         {result.outOfField ? (
-                          <UnsureRing label="beda bidang" />
+                          <UnsureRing label={t.outOfField} />
                         ) : result.lowConfidence ? (
-                          <UnsureRing label="kurang data" />
+                          <UnsureRing label={t.lowData} />
                         ) : (
-                          <ScoreRing score={result.score} />
+                          <ScoreRing score={result.score} label={t.match} />
                         )}
                         <div className="space-y-3">
                           {judged && (
                             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-accent ring-1 ring-white/15">
-                              <Sparkles className="size-3.5" /> {verdict(result.score)}
+                              <Sparkles className="size-3.5" /> {verdict(result.score, t)}
                             </span>
                           )}
                           <p className="text-base leading-relaxed text-white/90">
@@ -435,7 +435,7 @@ export function JobMatchSection() {
                       {judged && (
                         <div className="grid gap-6 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 sm:grid-cols-2">
                           <div>
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">Keahlian yang cocok</p>
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.matched}</p>
                             <ul className="mt-3 flex flex-wrap gap-2">
                               {result.matched.length ? (
                                 result.matched.map((s) => (
@@ -444,12 +444,12 @@ export function JobMatchSection() {
                                   </li>
                                 ))
                               ) : (
-                                <li className="text-sm text-white/50">Belum ada</li>
+                                <li className="text-sm text-white/50">{t.none}</li>
                               )}
                             </ul>
                           </div>
                           <div>
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">Masih perlu dikejar</p>
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.missing}</p>
                             <ul className="mt-3 flex flex-wrap gap-2">
                               {result.missing.length ? (
                                 result.missing.map((s) => (
@@ -458,7 +458,7 @@ export function JobMatchSection() {
                                   </li>
                                 ))
                               ) : (
-                                <li className="text-sm text-white/50">Aman, gak ada 🎉</li>
+                                <li className="text-sm text-white/50">{t.noneMissing}</li>
                               )}
                             </ul>
                           </div>
@@ -467,12 +467,12 @@ export function JobMatchSection() {
 
                       {result.projects.length > 0 && (
                         <div>
-                          <p className="text-xs uppercase tracking-[0.2em] text-white/50">Proyek yang relevan</p>
+                          <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.relevant}</p>
                           <ul className="mt-3 grid gap-2">
                             {result.projects.map((p) => (
                               <li key={p.slug}>
                                 <Link
-                                  href={`/projects/${p.slug}`}
+                                  href={href(`/projects/${p.slug}`)}
                                   className="group flex items-center justify-between gap-4 rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10 transition-colors hover:bg-white/10"
                                 >
                                   <span>
@@ -489,8 +489,8 @@ export function JobMatchSection() {
 
                       <p className="text-xs text-white/40">
                         {result.source === "ai"
-                          ? "Skor dihitung dari profil keahlian Wayan, AI hanya membaca syarat lowongan."
-                          : "SEA AI lagi gak bisa dihubungi, jadi ini hasil analisis cepat tanpa AI."}
+                          ? fmt(t.sourceAi, { name: ownerName })
+                          : t.sourceFallback}
                       </p>
                     </motion.div>
                   )}

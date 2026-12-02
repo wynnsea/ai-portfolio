@@ -1,4 +1,5 @@
 import { limitAiRequest, type RateLimitRule } from "@/lib/rate-limit";
+import { aiMessages, parseLocale } from "@/lib/ai/language";
 import { runBlogTldrGraph } from "@/lib/ai/workflows";
 import { getPublicPost } from "@/lib/public-api";
 import { getPost } from "@/lib/posts";
@@ -11,16 +12,17 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null);
   const slug = typeof body?.slug === "string" ? body.slug : null;
+  const lang = parseLocale(body?.lang);
   if (!slug) {
-    return Response.json({ error: "Slug artikel wajib diisi" }, { status: 400 });
+    return Response.json({ error: aiMessages[lang].invalid }, { status: 400 });
   }
 
-  const publicPost = await getPublicPost(slug).catch(() => null);
+  const publicPost = await getPublicPost(slug, lang).catch(() => null);
   const post = publicPost ?? getPost(slug) ?? null;
   if (!post) {
-    return Response.json({ error: "Artikel tidak ditemukan" }, { status: 404 });
+    return Response.json({ error: aiMessages[lang].notFound }, { status: 404 });
   }
 
-  const points = await runBlogTldrGraph(post);
+  const points = await runBlogTldrGraph(post, lang);
   return Response.json({ points });
 }

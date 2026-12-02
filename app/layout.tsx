@@ -22,15 +22,17 @@ const instrumentSerif = Instrument_Serif({
   weight: "400",
   style: ["normal", "italic"],
 });
+// Judul kartu (h3) baru terlihat setelah scroll: tidak perlu di-preload bersama font hero
 const youngSerif = Young_Serif({
   variable: "--font-young-serif",
   subsets: ["latin"],
   weight: "400",
+  preload: false,
 });
+// Hanya gaya normal: teks isi tidak memakai Lora miring, jadi file italic (±50 KB) tidak perlu diunduh
 const lora = Lora({
   variable: "--font-lora",
   subsets: ["latin"],
-  style: ["normal", "italic"],
 });
 
 const seoName = "Wayan Deva Adhisthanaya";

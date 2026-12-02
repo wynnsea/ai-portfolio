@@ -2,8 +2,8 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
 import { site } from "@/lib/site";
-import { getPublicSettings } from "@/lib/public-api";
 import type { SiteSettings } from "@/lib/public-api";
+import { useI18n } from "@/components/providers/i18n-provider";
 
 const defaultSettings: SiteSettings = {
   brand: site.brand,
@@ -26,10 +26,13 @@ export const useSiteSettings = () => useContext(SiteSettingsContext);
 
 export function SiteSettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState(defaultSettings);
+  const { lang } = useI18n();
 
   useEffect(() => {
     let active = true;
-    getPublicSettings()
+    // Klien Supabase (±60 KB) dimuat terpisah setelah halaman tampil, bukan di bundle awal
+    import("@/lib/public-api")
+      .then(({ getPublicSettings }) => getPublicSettings(lang))
       .then((result) => {
         if (active) setSettings(result);
       })
@@ -40,7 +43,7 @@ export function SiteSettingsProvider({ children }: { children: React.ReactNode }
     return () => {
       active = false;
     };
-  }, []);
+  }, [lang]);
 
   return <SiteSettingsContext.Provider value={settings}>{children}</SiteSettingsContext.Provider>;
 }

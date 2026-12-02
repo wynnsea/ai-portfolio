@@ -123,6 +123,13 @@ export function ProyekTable() {
         { name: "results", label: "Hasil", type: "textarea", hint: "Satu hasil per baris dengan format: Nilai | Keterangan", full: true },
         { name: "demoUrl", label: "Link demo", type: "url" },
         { name: "sourceUrl", label: "Link source code", type: "url" },
+        {
+          name: "i18n",
+          label: "Terjemahan EN / JA",
+          type: "textarea",
+          hint: "Dibuat otomatis oleh Gemini setelah disimpan. Boleh diedit (format JSON); edit manual dipertahankan selama teks Indonesianya tidak berubah.",
+          full: true,
+        },
       ]}
     />
   );
@@ -155,6 +162,13 @@ export function SertifikasiTable() {
         { name: "note", label: "Catatan", type: "textarea", full: true },
         { name: "coverUrl", label: "Foto sertifikat", type: "image", hint: "Gambar ini tampil di card dan popup sertifikat.", full: true },
         { name: "credentialUrl", label: "Link kredensial", type: "url", placeholder: "https://...", full: true },
+        {
+          name: "i18n",
+          label: "Terjemahan EN / JA",
+          type: "textarea",
+          hint: "Dibuat otomatis oleh Gemini setelah disimpan. Boleh diedit (format JSON); edit manual dipertahankan selama teks Indonesianya tidak berubah.",
+          full: true,
+        },
       ]}
     />
   );
@@ -185,6 +199,13 @@ export function KegiatanTable() {
         { name: "focus", label: "Fokus crop foto", placeholder: "50% 70%", hint: "Opsional, format CSS object-position." },
         { name: "photos", label: "Foto kegiatan", type: "images", hint: "Upload satu atau beberapa foto. Foto pertama menjadi cover, sisanya tampil di slideshow.", full: true },
         { name: "description", label: "Deskripsi", type: "textarea", placeholder: "Ceritakan singkat kegiatannya...", full: true },
+        {
+          name: "i18n",
+          label: "Terjemahan EN / JA",
+          type: "textarea",
+          hint: "Dibuat otomatis oleh Gemini setelah disimpan. Boleh diedit (format JSON); edit manual dipertahankan selama teks Indonesianya tidak berubah.",
+          full: true,
+        },
       ]}
     />
   );
@@ -221,6 +242,13 @@ export function ArtikelTable() {
           type: "textarea",
           placeholder: "Mulai menulis di sini...",
           hint: "Pisahkan paragraf dengan baris kosong. Format: ## subjudul, - poin daftar, > kutipan, ``` blok kode ```",
+        },
+        {
+          name: "i18n",
+          label: "Terjemahan EN / JA",
+          type: "textarea",
+          hint: "Dibuat otomatis oleh Gemini setelah disimpan. Boleh diedit (format JSON); edit manual dipertahankan selama teks Indonesianya tidak berubah.",
+          full: true,
         },
       ]}
     />

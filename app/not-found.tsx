@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
-import { NotFoundActions } from "@/components/not-found-actions";
+import { NotFoundActions, NotFoundText } from "@/components/not-found-actions";
 import { SiteChrome } from "@/components/site-chrome";
 
 export const metadata: Metadata = {
@@ -27,20 +27,7 @@ export default function NotFound() {
       </svg>
 
       <div className="relative mx-auto w-full max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">Error 404 / Tersesat di laut</p>
-        </Reveal>
-        <Reveal delay={0.1}>
-          <h1 className="text-[clamp(7rem,26vw,18rem)] font-[250] leading-[0.85] tracking-[-0.06em]">404</h1>
-        </Reveal>
-        <Reveal delay={0.2}>
-          <p className="mt-8 max-w-xl text-2xl font-light leading-snug tracking-tight md:text-4xl">
-            Waduh, halaman ini kayaknya tenggelam di lautan.
-          </p>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-secondary md:text-base">
-            Mungkin link-nya salah ketik, atau halamannya udah dipindah. Yuk balik ke daratan, atau cari langsung yang kamu butuhin.
-          </p>
-        </Reveal>
+        <NotFoundText />
         <Reveal delay={0.3}>
           <NotFoundActions />
         </Reveal>

@@ -14,6 +14,9 @@ import { site } from "@/lib/site";
 import type { SiteSettings } from "@/lib/public-api";
 import { useIntro } from "@/components/providers/intro-provider";
 import { gsap, ScrollTrigger, useGSAP, MOTION_OK } from "@/lib/gsap";
+import { useI18n } from "@/components/providers/i18n-provider";
+import { fmt } from "@/lib/i18n/format";
+import type { Dictionary } from "@/lib/i18n";
 
 type Cover = { src: string; title: string };
 
@@ -21,16 +24,17 @@ type RingItem =
   | { kind: "skill"; icon: LucideIcon; title: string; sub: string; tone: string }
   | { kind: "image"; cover: Cover };
 
-const skills: Extract<RingItem, { kind: "skill" }>[] = [
-  { kind: "skill", icon: Sparkles, title: "Integrasi LLM", sub: "Gemini & LangChain", tone: "bg-accent/45 text-primary" },
-  { kind: "skill", icon: Database, title: "RAG", sub: "Jawab dari data sendiri", tone: "bg-primary text-white" },
-  { kind: "skill", icon: Globe, title: "Web", sub: "Next.js & Supabase", tone: "bg-tertiary text-primary" },
-  { kind: "skill", icon: Smartphone, title: "Mobile", sub: "Aplikasi Flutter", tone: "bg-secondary text-white" },
-  { kind: "skill", icon: Workflow, title: "Agen AI", sub: "Otomasi alur kerja", tone: "bg-accent/45 text-primary" },
+const skillStyles: { key: keyof Dictionary["hero"]["skills"]; icon: LucideIcon; tone: string }[] = [
+  { key: "llm", icon: Sparkles, tone: "bg-accent/45 text-primary" },
+  { key: "rag", icon: Database, tone: "bg-primary text-white" },
+  { key: "web", icon: Globe, tone: "bg-tertiary text-primary" },
+  { key: "mobile", icon: Smartphone, tone: "bg-secondary text-white" },
+  { key: "agent", icon: Workflow, tone: "bg-accent/45 text-primary" },
 ];
 
 /** Gabungkan kartu skill dan foto proyek secara berselang supaya cincinnya tidak monoton */
-function buildRing(covers: Cover[]): RingItem[] {
+function buildRing(covers: Cover[], t: Dictionary["hero"]): RingItem[] {
+  const skills = skillStyles.map(({ key, icon, tone }) => ({ kind: "skill" as const, icon, tone, ...t.skills[key] }));
   const images = covers.slice(0, 3).map((cover) => ({ kind: "image" as const, cover }));
   const out: RingItem[] = [];
   skills.forEach((s, i) => {
@@ -44,13 +48,13 @@ function RingCard({ item }: { item: RingItem }) {
   if (item.kind === "image") {
     return (
       <div className="relative h-16 w-24 overflow-hidden rounded-2xl bg-tertiary shadow-[0_18px_40px_-18px_rgba(42,86,119,0.55)] ring-1 ring-white md:h-20 md:w-28">
-        <Image src={item.cover.src} alt="" fill sizes="112px" unoptimized className="object-cover" />
+        <Image src={item.cover.src} alt="" fill sizes="112px" unoptimized={!item.cover.src.startsWith("/")} className="object-cover" />
       </div>
     );
   }
   const Icon = item.icon;
   return (
-    <div className="flex w-36 items-center gap-2.5 rounded-2xl bg-white/75 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgba(42,86,119,0.55)] ring-1 ring-white backdrop-blur-md md:w-44">
+    <div className="flex w-36 items-center gap-2.5 rounded-2xl bg-white/95 px-3 py-2.5 shadow-[0_18px_40px_-18px_rgba(42,86,119,0.55)] ring-1 ring-white md:w-44">
       <span className={`grid size-7 shrink-0 place-items-center rounded-lg md:size-8 ${item.tone}`}>
         <Icon className="size-3.5 md:size-4" strokeWidth={1.8} />
       </span>
@@ -88,7 +92,11 @@ export function Hero({
   const rootRef = useRef<HTMLElement>(null);
   const introRef = useRef<gsap.core.Timeline | null>(null);
 
-  const ring = buildRing(covers);
+  const { lang, t: dict, href } = useI18n();
+  const t = dict.hero;
+  // Huruf Jepang lebih lebar & tidak punya gaya miring asli: ukuran judul diperkecil, tanpa italic
+  const isJa = lang === "ja";
+  const ring = buildRing(covers, t);
   const firstName = settings.name.split(" ")[0];
   const badgeText = `${settings.role} · ${settings.nameJp ?? "ワヤン"} · ${settings.location} · `;
 
@@ -99,10 +107,10 @@ export function Hero({
   };
 
   const secondary = settings.features.chatbot
-    ? { label: "Tanya SEA AI", onClick: () => window.dispatchEvent(new Event("sea:open")) }
+    ? { label: t.askSea, onClick: () => window.dispatchEvent(new Event("sea:open")) }
     : settings.cvUrl
-      ? { label: "Download CV", href: settings.cvUrl }
-      : { label: "Hubungi saya", href: "#contact" };
+      ? { label: t.downloadCv, href: settings.cvUrl }
+      : { label: t.contactMe, href: "#contact" };
 
   useGSAP(
     () => {
@@ -167,16 +175,29 @@ export function Hero({
         introRef.current = tl;
         if (done) tl.play();
 
-        // Cincin berputar pelan terus; scroll menambah dorongan sesaat
+        // Cincin berputar pelan terus; scroll menambah dorongan sesaat.
+        // Hanya dihitung selama hero terlihat, supaya tidak memakan CPU saat pengunjung di section lain.
+        let visible = true;
         const tick = (_t: number, dt: number) => {
+          if (!visible) return;
           state.angle += (dt / 1000) * (0.22 + state.boost);
           state.boost *= 0.94;
           place();
         };
         gsap.ticker.add(tick);
 
-        // Lencana berputar terus
-        gsap.to(q("[data-badge-ring]"), { rotation: 360, duration: 24, repeat: -1, ease: "none" });
+        // Lencana berputar terus (dijeda saat hero tidak terlihat)
+        const badgeSpin = gsap.to(q("[data-badge-ring]"), { rotation: 360, duration: 24, repeat: -1, ease: "none" });
+        ScrollTrigger.create({
+          trigger: root,
+          start: "top bottom",
+          end: "bottom top",
+          onToggle: (self) => {
+            visible = self.isActive;
+            if (visible) badgeSpin.resume();
+            else badgeSpin.pause();
+          },
+        });
 
         // Parallax saat hero digulir: teks naik dan memudar, potret turun lebih lambat
         const scrub = { trigger: root, start: "top top", end: "bottom top", scrub: 1 };
@@ -257,32 +278,32 @@ export function Hero({
       {/* Elemen samping (layar lebar, ≥1280px): kartu, lencana, dan catatan pojok */}
       <div data-side-wrap className="pointer-events-none absolute inset-x-0 top-0 hidden h-[100svh] min-h-[760px] xl:block">
         <div data-side className="absolute left-[4%] top-[25%]">
-          <div data-float="1" className="pointer-events-auto w-56 -rotate-[5deg] rounded-3xl bg-white/80 p-5 shadow-[0_30px_60px_-30px_rgba(42,86,119,0.45)] ring-1 ring-line backdrop-blur-md">
+          <div data-float="1" className="pointer-events-auto w-56 -rotate-[5deg] rounded-3xl bg-white/95 p-5 shadow-[0_30px_60px_-30px_rgba(42,86,119,0.45)] ring-1 ring-line">
             <span className="grid size-9 place-items-center rounded-xl bg-primary font-jp text-base text-white">海</span>
-            <p className="mt-4 font-heading text-xl leading-tight text-primary">Dari prompt jadi produk.</p>
-            <p className="mt-2 font-sans text-xs leading-relaxed text-secondary">LLM, RAG, dan agen AI dirakit ke aplikasi yang dipakai sehari-hari.</p>
+            <p className="mt-4 font-heading text-xl leading-tight text-primary">{t.leftTitle}</p>
+            <p className="mt-2 font-sans text-xs leading-relaxed text-secondary">{t.leftBody}</p>
           </div>
         </div>
 
         <div data-side className="absolute right-[4%] top-[40%]">
           <a
-            href="#projects"
+            href={href("/#projects")}
             onClick={scrollTo("#projects")}
             data-float="1.4"
-            className="pointer-events-auto block w-56 rotate-[4deg] rounded-3xl bg-white/80 p-5 shadow-[0_30px_60px_-30px_rgba(42,86,119,0.45)] ring-1 ring-line backdrop-blur-md transition-transform duration-500 ease-expo hover:rotate-[2deg]"
+            className="pointer-events-auto block w-56 rotate-[4deg] rounded-3xl bg-white/95 p-5 shadow-[0_30px_60px_-30px_rgba(42,86,119,0.45)] ring-1 ring-line transition-transform duration-500 ease-expo hover:rotate-[2deg]"
           >
             <div className="flex items-center">
               {covers.slice(0, 3).map((c, i) => (
                 <span key={c.src} className={`relative size-9 overflow-hidden rounded-full ring-2 ring-white ${i ? "-ml-2.5" : ""}`}>
-                  <Image src={c.src} alt="" fill sizes="36px" unoptimized className="object-cover" />
+                  <Image src={c.src} alt="" fill sizes="36px" unoptimized={!c.src.startsWith("/")} className="object-cover" />
                 </span>
               ))}
               <span className="-ml-2.5 grid size-9 place-items-center rounded-full bg-white font-sans text-sm text-primary shadow ring-2 ring-white">+</span>
             </div>
             <p className="mt-4 font-heading text-xl leading-tight text-primary">
-              {projectCount} proyek, {certificationCount} sertifikat.
+              {fmt(t.rightTitle, { projects: projectCount, certs: certificationCount })}
             </p>
-            <p className="mt-2 font-sans text-xs leading-relaxed text-secondary">Web, mobile, sampai otomasi. Klik buat lihat.</p>
+            <p className="mt-2 font-sans text-xs leading-relaxed text-secondary">{t.rightBody}</p>
           </a>
         </div>
 
@@ -310,7 +331,7 @@ export function Hero({
                 <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent" />
                 <span className="relative inline-flex size-2 rounded-full bg-primary" />
               </span>
-              {settings.availability.label || "Siap bekerja"}
+              {settings.availability.label || t.available}
             </p>
             {settings.availability.detail && <p className="mt-1 text-sm text-secondary">{settings.availability.detail}</p>}
           </div>
@@ -318,16 +339,16 @@ export function Hero({
 
         <a
           data-side
-          href="#statement"
+          href={href("/#statement")}
           onClick={scrollTo("#statement")}
           className="pointer-events-auto absolute bottom-10 right-[9%] flex items-end gap-4 font-sans text-sm text-secondary transition-colors hover:text-primary"
         >
           <span aria-hidden className="mb-2 block h-px w-10 bg-primary/40" />
           <span>
             <Star className="mb-3 size-4 text-primary" />
-            Gulir pelan-pelan,
+            {t.scrollNote1}
             <br />
-            masih ada lanjutannya.
+            {t.scrollNote2}
           </span>
         </a>
       </div>
@@ -337,38 +358,38 @@ export function Hero({
         {settings.availability?.open && (
           <p
             data-fade
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-white/70 px-4 py-1.5 font-sans text-xs backdrop-blur xl:hidden"
+            className="mb-6 inline-flex items-center gap-2 rounded-full border border-line bg-white/90 px-4 py-1.5 font-sans text-xs xl:hidden"
           >
             <span className="size-2 rounded-full bg-primary" />
-            {settings.availability.label || "Siap bekerja"}
+            {settings.availability.label || t.available}
             {settings.availability.detail && <span className="text-secondary">· {settings.availability.detail}</span>}
           </p>
         )}
 
-        <h1 className="text-[clamp(3.1rem,8.6vw,7.5rem)] leading-[0.95] text-primary">
+        <h1 className={`${isJa ? "text-[clamp(2.4rem,6.2vw,5.4rem)] leading-[1.15] tracking-[0.02em]" : "text-[clamp(3.1rem,8.6vw,7.5rem)] leading-[0.95]"} text-primary`}>
           <span className="block overflow-hidden pb-[0.08em]">
             <span data-line className="block">
-              Merakit AI jadi
+              {t.line1}
             </span>
           </span>
           <span className="-mt-[0.08em] block overflow-hidden pb-[0.12em]">
-            <span data-line className="block italic">
-              produk yang nyata.
+            <span data-line className={`block ${isJa ? "" : "italic"}`}>
+              {t.line2}
             </span>
           </span>
         </h1>
 
         <p data-fade className="mt-6 max-w-xl text-sm leading-relaxed text-secondary md:text-base">
-          Halo, saya <span className="text-primary">{firstName}</span>, {settings.role}. {settings.description}
+          {fmt(t.hello, { name: firstName, role: settings.role })} {settings.description}
         </p>
 
         <div data-fade className="mt-8 flex flex-wrap items-center justify-center gap-3 font-sans">
           <a
-            href="#projects"
+            href={href("/#projects")}
             onClick={scrollTo("#projects")}
             className="group inline-flex items-center gap-2.5 rounded-full bg-primary px-6 py-3 text-sm text-white transition-opacity hover:opacity-90"
           >
-            Lihat proyek
+            {t.viewProjects}
             <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">
               →
             </span>
@@ -397,23 +418,23 @@ export function Hero({
       </div>
 
       {/* Potret + cincin kartu yang mengorbit kepala */}
-      <div data-stage className="relative mx-auto mt-14 w-full max-w-[640px] md:mt-16">
+      <div data-stage className="relative mx-auto -mt-6 w-full max-w-[640px] md:-mt-16">
         {/* Mask elips: kepala utuh, bahu memudar ke samping & bawah supaya tidak ada tepi lurus */}
         <div
           data-portrait
-          className="relative z-[2] mx-auto aspect-[922/1152] w-[min(74vw,420px)] [mask-image:radial-gradient(ellipse_50%_70%_at_50%_30%,#000_62%,transparent_100%)]"
+          className="relative z-[2] mx-auto aspect-[1026/1414] w-[min(76vw,440px)] [mask-image:radial-gradient(ellipse_72%_88%_at_46%_36%,#000_72%,transparent_100%)]"
         >
           <Image
             src={site.heroPhoto}
-            alt={`Foto ${settings.name}`}
+            alt={fmt(t.photoAlt, { name: settings.name })}
             fill
             priority
-            sizes="(min-width: 768px) 420px, 74vw"
+            sizes="(min-width: 768px) 440px, 76vw"
             className="object-contain object-top"
           />
         </div>
-        {/* Titik pusat cincin di sekitar dahi, supaya kartu depan tidak menutupi wajah */}
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-[5%]">
+        {/* Titik pusat cincin di leher: kartu mengorbit seperti kalung, wajah tetap bersih */}
+        <div aria-hidden className="pointer-events-none absolute left-[52%] top-[57%]">
           {ring.map((item, i) => (
             <div key={i} data-orbit className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
               <RingCard item={item} />
