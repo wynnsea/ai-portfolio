@@ -3,6 +3,7 @@ import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { ActivityRows } from "@/components/activities/activity-rows";
 import { Wave } from "@/components/wave";
+import { ActivitiesHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 
 export function ActivitiesSection({ activities }: { activities: Activity[] }) {
@@ -18,20 +19,12 @@ export function ActivitiesSection({ activities }: { activities: Activity[] }) {
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">05 / Di Luar Kerja</p>
-        </Reveal>
-        <Reveal delay={0.1} className="flex flex-col gap-6 border-b border-line pb-10 md:flex-row md:items-end md:justify-between">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">
-            Kegiatan
-            <sup className="ml-2 align-top text-lg font-normal tracking-normal text-secondary md:text-2xl">
-              ({String(activities.length).padStart(2, "0")})
-            </sup>
-          </h2>
-          <p className="max-w-sm text-sm leading-relaxed text-secondary">
-            Di luar ngoding, saya ikut program industri, jadi fasilitator, dan aktif di kegiatan kampus. Klik fotonya buat lihat ceritanya.
-          </p>
-        </Reveal>
+        <ActivitiesHeader
+          label="05 / Di Luar Kerja"
+          title="Kegiatan"
+          count={activities.length}
+          description="Di luar ngoding, saya ikut program industri, jadi fasilitator, dan aktif di kegiatan kampus. Klik fotonya buat lihat ceritanya."
+        />
 
         {activities.length === 0 && <EmptyState kanji="活" title="Belum ada kegiatan" className="mt-16 md:mt-24" />}
       </div>

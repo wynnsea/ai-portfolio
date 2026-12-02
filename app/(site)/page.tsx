@@ -23,7 +23,12 @@ async function HomeContent() {
   return (
     <>
       <main>
-        <Hero settings={settings} projectCount={projects.length} certificationCount={certifications.length} />
+        <Hero
+          settings={settings}
+          projectCount={projects.length}
+          certificationCount={certifications.length}
+          covers={projects.filter((p) => p.cover).map((p) => ({ src: p.cover!, title: p.title }))}
+        />
         <Statement />
         <AboutSection settings={settings} />
         <ProjectsSection projects={projects} />

@@ -10,6 +10,7 @@ import { SAMPLE_JOBS } from "@/lib/ai/samples";
 import { Reveal } from "@/components/motion/reveal";
 import { SampleJobPicker } from "@/components/ai/sample-job-picker";
 import { AiBadge, Typewriter } from "@/components/ai/typewriter";
+import { JobMatchHeader } from "@/components/section-headers";
 import { Wave } from "@/components/wave";
 
 const ease = [0.16, 1, 0.3, 1] as const;
@@ -199,17 +200,13 @@ export function JobMatchSection() {
       </span>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 flex items-center gap-4 text-xs uppercase tracking-[0.25em] text-secondary">
-            07 / Untuk Rekruter <AiBadge label="SEA AI" />
-          </p>
-        </Reveal>
-        <Reveal delay={0.1} className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">Job Match</h2>
-          <p className="max-w-sm text-sm leading-relaxed text-secondary">
-            Lagi buka lowongan? Tempel deskripsinya, SEA AI cek seberapa cocok saya sama posisinya, lengkap sama proyek yang relevan.
-          </p>
-        </Reveal>
+        <JobMatchHeader
+          label="07 / Untuk Rekruter"
+          badge={<AiBadge label="SEA AI" />}
+          left="Job"
+          right="Match"
+          description="Lagi buka lowongan? Tempel deskripsinya, SEA AI cek seberapa cocok saya sama posisinya, lengkap sama proyek yang relevan."
+        />
 
         {/* Cara kerja */}
         <Reveal delay={0.15}>

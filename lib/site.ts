@@ -24,6 +24,8 @@ export const site = {
   email: "wayaandeva123@gmail.com",
   // Ganti dengan foto kamu, misalnya "/images/profile.jpg"
   photo: "/images/wyn.jpg",
+  // Potret tanpa latar untuk hero (dibuat dari foto di atas, latar putih dihapus)
+  heroPhoto: "/images/hero-portrait.webp",
   // File CV: taruh PDF di public/cv/ lalu isi path-nya, mis. "/cv/CV-Wayan.pdf".
   // Selama kosong, tombol Download CV tidak ditampilkan.
   cv: "",

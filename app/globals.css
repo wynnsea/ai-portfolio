@@ -197,3 +197,11 @@ body:has([data-site]) :is(code, pre, kbd) {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+
+/* Mask SplitText (GSAP) memakai overflow: clip; beri ruang atas-bawah agar ekor & aksen huruf tidak terpotong */
+.split-char-mask,
+.split-word-mask,
+.split-line-mask {
+  padding-block: 0.12em 0.2em;
+  margin-block: -0.12em -0.2em;
+}

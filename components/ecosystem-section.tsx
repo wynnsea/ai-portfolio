@@ -3,6 +3,7 @@ import { ecosystem, type EcosystemProduct } from "@/lib/ecosystem";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { Wave } from "@/components/wave";
+import { EcosystemHeader } from "@/components/section-headers";
 
 // Susunan kartu di desktop (12 kolom): produk utama lebih lebar, sisanya bergantian
 const spans: Record<string, string> = {
@@ -129,21 +130,14 @@ export function EcosystemSection() {
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">08 / Wynnsea</p>
-        </Reveal>
-        <Reveal delay={0.1} className="flex flex-col gap-6 border-b border-line pb-10 md:flex-row md:items-end md:justify-between">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">
-            Ekosistem
-            <sup className="ml-2 align-top text-lg font-normal tracking-normal text-secondary md:text-2xl">
-              ({String(ecosystem.length).padStart(2, "0")})
-            </sup>
-          </h2>
-          <p className="max-w-sm text-sm leading-relaxed text-secondary">
-            Wynnsea bukan cuma portfolio. Ini kumpulan produk yang saya bangun dan rawat sendiri, dari toko template sampai pemutar
-            musik, dan semuanya bisa kamu coba.
-          </p>
-        </Reveal>
+        <EcosystemHeader
+          label="08 / Wynnsea"
+          title="Ekosistem"
+          count={ecosystem.length}
+          description="Wynnsea bukan cuma portfolio. Ini kumpulan produk yang saya bangun dan rawat sendiri, dari toko template sampai pemutar musik, dan semuanya bisa kamu coba."
+          center="港"
+          satellites={ecosystem.filter((p) => p.id !== "portfolio").map((p) => p.kanji)}
+        />
 
         <div className="mt-16 grid grid-cols-1 gap-5 md:mt-24 lg:grid-cols-12">
           {ecosystem.map((product, i) => (

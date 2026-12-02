@@ -3,6 +3,7 @@ import type { SiteSettings } from "@/lib/public-api";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { Wave } from "@/components/wave";
+import { AboutHeader } from "@/components/section-headers";
 import { TakumiBuilding } from "@/components/takumi-building";
 
 // Offset parallax berbeda untuk tiap kartu minat agar susunannya terasa hidup
@@ -27,13 +28,7 @@ export function AboutSection({ settings }: { settings?: SiteSettings } = {}) {
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">02 / Tentang Saya</p>
-        </Reveal>
-        <Reveal delay={0.1} className="flex flex-col gap-4 border-b border-line pb-10 md:flex-row md:items-end md:justify-between">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">Tentang Saya</h2>
-          <p className="font-jp text-lg text-secondary">私について</p>
-        </Reveal>
+        <AboutHeader label="02 / Tentang Saya" title="Tentang Saya" titleJp="私について" />
 
         <div className="mt-16 grid gap-16 md:grid-cols-12 md:gap-10">
           <div className="space-y-8 md:col-span-7">

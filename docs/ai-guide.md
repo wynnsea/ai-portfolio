@@ -34,6 +34,7 @@ Catatan penting:
 - **Supabase** (Postgres + RLS + pgvector). Klien: `lib/supabase/client.ts` (browser) dan `lib/supabase/server.ts` (server).
 - **AI**: Gemini lewat `@google/genai`, LangChain/LangGraph untuk graph SEA AI dan agen blog. Detail di bagian 6.
 - **Animasi**: `motion` (`motion/react`) dan `lenis` (smooth scroll).
+  - **GSAP + ScrollTrigger** (`gsap`, `@gsap/react`) khusus untuk scroll pinning, misalnya section Proyek di `components/projects/projects-pinned.tsx`. Pakai `useGSAP` dengan `scope`, sambungkan Lenis lewat `lenis.on("scroll", ScrollTrigger.update)`, dan sediakan versi tanpa pin untuk `prefers-reduced-motion`. Animasi masuk/hover tetap pakai `motion`.
 - Validasi input: `zod`. Ikon: `lucide-react`.
 - Jangan menambah dependency tanpa alasan kuat. Kalau perlu, sebutkan alasannya ke user.
 
@@ -150,6 +151,8 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
 
 ### Pola section homepage (wajib diikuti)
 
+Kerangka section tetap sama di semua section:
+
 ```tsx
 <section id="nama" className="relative overflow-hidden bg-white py-28 md:py-40">
   <Wave from="tertiary" />
@@ -159,23 +162,38 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   </Parallax>
 
   <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-    <Reveal>
-      <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">09 / Nama</p>
-    </Reveal>
-    <Reveal delay={0.1} className="flex flex-col gap-6 border-b border-line pb-10 md:flex-row md:items-end md:justify-between">
-      <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">
-        Judul
-        <sup className="ml-2 align-top text-lg font-normal tracking-normal text-secondary md:text-2xl">
-          ({String(items.length).padStart(2, "0")})
-        </sup>
-      </h2>
-      <p className="max-w-sm text-sm leading-relaxed text-secondary">Deskripsi singkat satu sampai dua kalimat.</p>
-    </Reveal>
-
+    <NamaHeader label="09 / Nama" title="Judul" count={items.length} description="..." />
     <div className="mt-16 md:mt-24">{/* isi */}</div>
   </div>
 </section>
 ```
+
+**Header pembuka tiap section sengaja berbeda-beda** (layout + gerak GSAP) dan semuanya ada di
+`components/section-headers.tsx`:
+
+| Section | Komponen | Karakter |
+|---|---|---|
+| 02 Tentang Saya | `AboutHeader` | judul dua baris bertangga, teks Jepang vertikal, huruf naik dari mask |
+| 03 Proyek | `ProjectsHeader` | angka outline raksasa yang hanyut (scrub), judul terbuka dari kiri |
+| 04 Kredensial | `CertificationsHeader` | segel bundar berputar ikut scroll, label scramble, rata tengah |
+| 05 Kegiatan | `ActivitiesHeader` | huruf bergelombang lalu rata saat discroll, rata kanan |
+| 06 Blog | `BlogHeader` | masthead koran, judul miring besar, huruf berputar 3D |
+| 07 Job Match | `JobMatchHeader` | dua kata disambung garis gelombang (DrawSVG) |
+| 08 Ekosistem | `EcosystemHeader` | orbit kanji produk mengelilingi 港 |
+
+Untuk section baru, **buat varian header baru** di file itu, jangan menyalin varian yang sudah ada. Aturan bersamanya:
+- Tetap ada label `NN / Nama` (`text-xs uppercase tracking-[0.25em] text-secondary`), satu `h2`, dan deskripsi singkat.
+- Pakai helper `useHeaderMotion` (animasi hanya jalan di `prefers-reduced-motion: no-preference`) dan `splitReveal` (SplitText).
+- Animasi masuk dipicu sekali (`enter(root)`); efek scrub dipakai tipis. Elemen dekoratif `aria-hidden`.
+- Plugin GSAP diimpor dari `lib/gsap.ts`, bukan langsung dari `gsap/*`.
+
+### Hero
+
+`components/hero.tsx`: judul serif di tengah (baris kedua miring), potret tanpa latar
+(`public/images/hero-portrait.webp`, dibuat dari `wyn.jpg` dengan latar putih dihapus), cincin kartu kaca
+yang mengorbit kepala (GSAP ticker), dua kartu samping + garis lengkung + lencana teks berputar
+(hanya ≥1280px), dan catatan di pojok bawah. Animasi masuk menunggu preloader selesai (`useIntro().done`).
+Kalau foto profil diganti, buat ulang potret tanpa latarnya juga.
 
 Aturan:
 - Latar section **bergantian** `bg-white` dan `bg-tertiary`. Footer `bg-primary` dengan `<Wave from="tertiary" />`.
@@ -183,7 +201,8 @@ Aturan:
 
   | No. | Section | id | Latar |
   |---|---|---|---|
-  | 01 | Perkenalan (hero) | – | – |
+  | – | Hero | home | white |
+  | 01 | Perkenalan (statement) | statement | white |
   | 02 | Tentang Saya | about | tertiary |
   | 03 | Karya Pilihan | projects | white |
   | 04 | Kredensial | certifications | tertiary |

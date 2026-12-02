@@ -6,6 +6,7 @@ import { Reveal } from "@/components/motion/reveal";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { BlogList } from "@/components/blog/blog-list";
 import { Wave } from "@/components/wave";
+import { BlogHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 
 export function BlogSection({ posts }: { posts: Post[] }) {
@@ -23,17 +24,13 @@ export function BlogSection({ posts }: { posts: Post[] }) {
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <Reveal>
-          <p className="mb-6 text-xs uppercase tracking-[0.25em] text-secondary">06 / Tulisan</p>
-        </Reveal>
-        <Reveal delay={0.1} className="flex flex-col gap-6 border-b border-line pb-10 md:flex-row md:items-end md:justify-between">
-          <h2 className="text-[clamp(3rem,9vw,7rem)] font-light leading-none tracking-[-0.05em]">
-            Blog<sup className="ml-2 align-top text-lg font-normal tracking-normal text-secondary md:text-2xl">({String(posts.length).padStart(2, "0")})</sup>
-          </h2>
-          <p className="max-w-sm text-sm leading-relaxed text-secondary">
-            Catatan soal integrasi AI ke produk nyata, cerita perjalanan karier, dan sedikit budaya Jepang di sela-selanya.
-          </p>
-        </Reveal>
+        <BlogHeader
+          label="06 / Tulisan"
+          title="Blog"
+          count={posts.length}
+          description="Catatan soal integrasi AI ke produk nyata, cerita perjalanan karier, dan sedikit budaya Jepang di sela-selanya."
+          titleJp="書く"
+        />
 
         {featured ? (
           <>
