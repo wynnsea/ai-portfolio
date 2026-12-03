@@ -86,10 +86,13 @@ export const about = {
   skills: [
     {
       group: "Integrasi AI",
-      items: ["API LLM (OpenAI, Claude, Gemini)", "RAG", "Vector database", "Prompt engineering", "LangChain", "Otomasi AI"],
+      items: ["API LLM (OpenAI, Claude, Gemini)", "RAG", "Vector database (Qdrant, pgvector)", "Prompt engineering", "Agen AI", "Otomasi AI"],
     },
-    { group: "Web Dev", items: ["Next.js", "TypeScript", "React", "Tailwind CSS", "FastAPI", "PostgreSQL"] },
-    { group: "Tools & Infra", items: ["Git", "Docker", "Vercel", "Linux", "Postman", "Figma"] },
+    { group: "Web Dev", items: ["Next.js", "TypeScript", "React", "Tailwind CSS", "Laravel", "Go", "FastAPI", "Flutter"] },
+    {
+      group: "Tools & Alur Kerja",
+      items: ["Git", "Docker", "Vercel", "Linux", "PostgreSQL", "MySQL", "Supabase", "Postman", "Figma", "Trello", "SDLC", "Agile / Scrum"],
+    },
   ],
   interests: [
     { jp: "日本語", label: "Belajar bahasa Jepang" },

@@ -3,8 +3,14 @@
 // `focus`: titik fokus potongan foto di kartu (CSS object-position), berguna untuk foto potret.
 // Foto asli (sebelum dikompres) disimpan di private/activities-original/ (tidak ikut di-commit).
 import type { CoverTone } from "@/lib/projects";
+import { slugify } from "@/lib/admin/content";
+
+/** Slug halaman detail kegiatan: kolom slug di database, atau dibuat dari judul Indonesia */
+export const activitySlug = (a: { slug?: string | null; title: string }) => a.slug || slugify(a.title);
 
 export type Activity = {
+  /** URL halaman detail (/activities/<slug>). Kosong = dibuat dari judul (lihat activitySlug) */
+  slug?: string;
   title: string;
   role: string;
   organizer: string;

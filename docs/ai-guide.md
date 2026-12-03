@@ -53,7 +53,7 @@ npm run build    # wajib lolos sebelum dianggap selesai
 
 ```
 app/
-  (site)/[lang]/       halaman publik per bahasa: /, /blog/[slug], /projects/[slug]
+  (site)/[lang]/       halaman publik per bahasa: /, /blog/[slug], /projects/[slug], /activities (galeri), /activities/[slug]
                        (Indonesia tanpa prefix, /en, /ja; lihat bagian 7a)
   admin/(auth|panel)/  panel admin: login, dashboard, proyek, sertifikasi, kegiatan, artikel,
                        agen-blog, pesan, pengaturan, bantuan, shop/template, shop/pesanan

@@ -19,7 +19,9 @@ export function BackLink({ href, className, children }: { href: string; classNam
     try {
       prev = sessionStorage.getItem(PREV_PATH_KEY);
     } catch {}
-    if (prev && isHomePath(prev) && window.history.length > 1) {
+    // Datang dari beranda atau dari halaman tujuan link ini (mis. galeri kegiatan): kembali seperti tombol back
+    const target = href.split("#")[0];
+    if (prev && (isHomePath(prev) || prev === target) && window.history.length > 1) {
       e.preventDefault();
       router.back();
     }

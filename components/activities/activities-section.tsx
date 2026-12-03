@@ -5,7 +5,8 @@ import { ActivityRows } from "@/components/activities/activity-rows";
 import { Wave } from "@/components/wave";
 import { ActivitiesHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import Link from "next/link";
+import { getDictionary, localePath, type Locale } from "@/lib/i18n";
 
 export function ActivitiesSection({ activities, lang = "id" }: { activities: Activity[]; lang?: Locale }) {
   const t = getDictionary(lang).activities;
@@ -37,6 +38,20 @@ export function ActivitiesSection({ activities, lang = "id" }: { activities: Act
         <Reveal className="relative mt-16 md:mt-24">
           <ActivityRows activities={activities} />
         </Reveal>
+      )}
+
+      {activities.length > 0 && (
+        <div className="relative mx-auto mt-14 flex max-w-7xl justify-end px-6 md:mt-20 lg:pl-24">
+          <Link
+            href={localePath(lang, "/activities")}
+            className="group inline-flex items-center gap-3 border-b border-primary pb-1 text-sm font-medium"
+          >
+            {t.viewAll}
+            <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">
+              →
+            </span>
+          </Link>
+        </div>
       )}
     </section>
   );

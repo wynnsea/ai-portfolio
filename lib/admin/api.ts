@@ -94,6 +94,8 @@ const resources: Record<Resource, ResourceConfig> = {
     search: ["title", "role", "organizer"],
     fields: ["title", "titleJp", "kanji", "tone", "category", "role", "organizer", "year", "description", "photos", "focus", "i18n"],
     nullable: ["year"],
+    // Slug untuk halaman detail /activities/<slug> (kolom dari migration activity_slug)
+    slug: true,
   },
   artikel: {
     table: "posts",

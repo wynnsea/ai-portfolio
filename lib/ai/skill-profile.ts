@@ -30,10 +30,10 @@ export const skillProfile: Skill[] = [
   },
   {
     id: "vector-db",
-    label: "Vector Database & Embeddings",
+    label: "Vector Database (Qdrant, pgvector)",
     level: "solid",
     description:
-      "Mengelola vector database dan semantic search menggunakan embeddings (pgvector, Pinecone, Chroma, MemoryVectorStore, text-embedding).",
+      "Mengelola vector database dan semantic search menggunakan embeddings: Qdrant, pgvector, Pinecone, Chroma, text-embedding.",
     evidence: [],
   },
   {
@@ -45,11 +45,11 @@ export const skillProfile: Skill[] = [
     evidence: ["minori-ai-rcr"],
   },
   {
-    id: "langchain",
-    label: "LangChain & LangGraph",
+    id: "ai-agent",
+    label: "Agen AI & Agentic Workflow",
     level: "solid",
     description:
-      "Orkestrasi aplikasi AI, agentic workflow, chaining, state graph, dan RAG menggunakan LangChain, LangGraph, atau LlamaIndex.",
+      "Membangun agen AI: agentic workflow multi-langkah, tool/function calling, state graph, chaining, dan orkestrasi LLM (termasuk framework seperti LangGraph).",
     evidence: ["minori-ai-rcr"],
   },
   {
@@ -67,6 +67,14 @@ export const skillProfile: Skill[] = [
     description:
       "Pengembangan aplikasi web full-stack menggunakan Next.js (App Router, Server Components, Route Handlers, SSR/SSG).",
     evidence: [],
+  },
+  {
+    id: "flutter",
+    label: "Flutter (Mobile)",
+    level: "solid",
+    description:
+      "Pengembangan aplikasi mobile Android/iOS dengan Flutter dan Dart: Clean Architecture, BLoC, Riverpod, get_it, Material 3.",
+    evidence: ["wynnsea-agent", "wynnsea-smart-home", "study-buddy", "warga-digital"],
   },
   {
     id: "react",
@@ -117,6 +125,13 @@ export const skillProfile: Skill[] = [
     evidence: ["minori-ai-rcr"],
   },
   {
+    id: "golang",
+    label: "Go (Golang)",
+    level: "dasar",
+    description: "Membangun service backend dan HTTP server ringan dengan Go (Golang), termasuk bridge/CLI tanpa dependensi luar.",
+    evidence: ["wynnsea-agent"],
+  },
+  {
     id: "rest-api",
     label: "REST API & Integrasi Sistem",
     level: "solid",
@@ -146,6 +161,22 @@ export const skillProfile: Skill[] = [
     level: "dasar",
     description:
       "Containerization aplikasi menggunakan Docker, Docker Compose, deployment di Vercel/VPS, dan penggunaan sistem operasi Linux.",
+    evidence: [],
+  },
+  {
+    id: "sdlc",
+    label: "SDLC & Agile/Scrum",
+    level: "solid",
+    description:
+      "Memahami dan menjalankan Software Development Life Cycle (SDLC): analisis kebutuhan, desain, implementasi, testing, deployment, maintenance; metodologi Agile/Scrum, sprint, user story.",
+    evidence: ["minori-ai-rcr"],
+  },
+  {
+    id: "project-tools",
+    label: "Trello & Tools Kolaborasi",
+    level: "solid",
+    description:
+      "Manajemen tugas dan kolaborasi tim dengan Trello (kanban board), GitHub Projects, serta desain/handoff UI dengan Figma.",
     evidence: [],
   },
   {

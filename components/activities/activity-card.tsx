@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { activitySlug } from "@/lib/activities";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
@@ -13,9 +15,20 @@ import { fmt } from "@/lib/i18n/format";
 const ease = [0.16, 1, 0.3, 1] as const;
 
 /** Tampilan penuh kegiatan + slideshow foto. Lewat portal karena parent memakai transform. */
-export function ActivityLightbox({ activity, index, onClose }: { activity: Activity; index: number; onClose: () => void }) {
+export function ActivityLightbox({
+  activity,
+  index,
+  onClose,
+  start = 0,
+}: {
+  activity: Activity;
+  index: number;
+  onClose: () => void;
+  /** Foto yang pertama ditampilkan */
+  start?: number;
+}) {
   const photos = activity.photos ?? [];
-  const [slide, setSlide] = useState(0);
+  const [slide, setSlide] = useState(start);
   const lenis = useLenis();
   const { t: dict } = useI18n();
   const t = dict.activities;
@@ -122,20 +135,19 @@ export function ActivityCard({
   /** Kelas rotasi kecil (mis. "rotate-1"); kartu kembali lurus saat di-hover */
   tilt?: string;
 }) {
-  const [open, setOpen] = useState(false);
-  const close = useCallback(() => setOpen(false), []);
   const cover = activity.photos?.[0];
   const photoCount = activity.photos?.length ?? 0;
-  const { t } = useI18n();
+  const { t, href } = useI18n();
 
   return (
     <div className="w-[clamp(15rem,30vw,26rem)] shrink-0" aria-hidden={duplicate || undefined}>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
+      {/* Klik kartu = buka galeri kegiatan (semua foto), langsung ke foto kegiatan ini.
+          Dari galeri, klik foto baru masuk ke halaman detail. */}
+      <Link
+        href={href(`/activities#${activitySlug(activity)}`)}
         tabIndex={duplicate ? -1 : undefined}
         aria-label={fmt(t.activities.viewAria, { title: activity.title })}
-        className={`group block w-full cursor-zoom-in text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${tilt}`}
+        className={`group block w-full text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${tilt}`}
       >
         <div className="relative aspect-[3/2] overflow-hidden shadow-[0_24px_50px_-28px_rgba(42,86,119,0.45)]">
           {cover ? (
@@ -145,7 +157,7 @@ export function ActivityCard({
               alt=""
               fill
               sizes="(min-width: 1024px) 26rem, 60vw"
-              unoptimized
+              unoptimized={!cover.startsWith("/")}
               style={activity.focus ? { objectPosition: activity.focus } : undefined}
               className="object-cover grayscale transition-[filter,scale] duration-[1200ms] ease-expo group-hover:scale-[1.05] group-hover:grayscale-0"
             />
@@ -162,9 +174,7 @@ export function ActivityCard({
           <span className="font-medium text-primary">{activity.role}</span> · {[activity.organizer, activity.year].filter(Boolean).join(" · ")}
         </p>
         <h3 className="mt-1 truncate text-lg font-light leading-snug tracking-tight md:text-xl">{activity.title}</h3>
-      </button>
-
-      <AnimatePresence>{open && <ActivityLightbox activity={activity} index={index} onClose={close} />}</AnimatePresence>
+      </Link>
     </div>
   );
 }

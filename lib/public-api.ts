@@ -2,7 +2,7 @@
 // Nama fungsi dan bentuk hasil sengaja sama dengan versi Laravel sebelumnya,
 // jadi halaman dan komponen yang memakainya tidak perlu diubah.
 // Yang boleh dibaca (mis. hanya proyek berstatus Terbit) diatur oleh RLS di database.
-import type { Activity } from "@/lib/activities";
+import { activitySlug, type Activity } from "@/lib/activities";
 import type { Certification } from "@/lib/certifications";
 import type { Post, PostBlock } from "@/lib/posts";
 import { resolveProjectScope, resolveProjectStage, type CoverTone, type Project, type ProjectScope, type ProjectStage } from "@/lib/projects";
@@ -73,6 +73,8 @@ type CertificationRow = {
 };
 
 type ActivityRow = {
+  // Kolom slug dari migration activity_slug (bisa belum ada kalau migration belum dijalankan)
+  slug?: string | null;
   // Terjemahan en/ja (migration content_i18n; bisa belum ada kalau migration belum dijalankan)
   i18n?: I18nColumn;
   title: string;
@@ -185,7 +187,9 @@ const toCertification = (r: CertificationRow): Certification => ({
   cover: r.cover_url ?? undefined,
 });
 
-const toActivity = (r: ActivityRow): Activity => ({
+/** `slugSource`: baris asli (bahasa Indonesia), supaya slug sama di semua bahasa */
+const toActivity = (r: ActivityRow, slugSource: ActivityRow = r): Activity => ({
+  slug: activitySlug(slugSource),
   title: r.title,
   role: r.role,
   organizer: r.organizer,
@@ -263,7 +267,13 @@ export async function getPublicCertifications(lang: Locale = "id"): Promise<Cert
 export async function getPublicActivities(lang: Locale = "id"): Promise<Activity[]> {
   const { data, error } = await getPublicClient().from("activities").select("*").order("id");
   if (error) fail("kegiatan", error);
-  return (data as ActivityRow[]).map(loc<ActivityRow>("activities", lang)).map(toActivity);
+  return (data as ActivityRow[]).map((row) => toActivity(localizeRow(row, "activities", lang), row));
+}
+
+export async function getPublicActivity(slug: string, lang: Locale = "id"): Promise<Activity | null> {
+  // Tabel kecil: ambil semua lalu cari, supaya tetap jalan walau kolom slug belum ada
+  const all = await getPublicActivities(lang);
+  return all.find((a) => a.slug === slug) ?? null;
 }
 
 export async function getPublicPosts(lang: Locale = "id"): Promise<Post[]> {
