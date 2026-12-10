@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { CheckCircle2, Clock, Loader2, Mail, Send } from "lucide-react";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { Collapse, Swap, useLastValue } from "@/components/motion/presence";
 import { fmt } from "@/lib/i18n/format";
 import {
   Turnstile,
@@ -65,13 +66,15 @@ function subscribeCount(listener: () => void) {
 export function ContactForm() {
   const settings = useSiteSettings();
   const t = useI18n().t.contact.form;
+  const [error, setError] = useState<string | null>(null);
+  // Teks error terakhir tetap tampil selama kotak error menutup
+  const shownError = useLastValue(error);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   // null saat render di server, supaya HTML server dan client sama
   const storedCount = useSyncExternalStore(
     subscribeCount,
@@ -148,8 +151,10 @@ export function ContactForm() {
   const isLimitReached = loaded && dailyCount >= MAX_DAILY_MESSAGES;
   const remaining = Math.max(0, MAX_DAILY_MESSAGES - dailyCount);
 
+  // Pergantian tampilan (form ↔ berhasil ↔ batas harian) memakai fade silang lewat <Swap>
   if (success) {
     return (
+      <Swap id="success">
       <div className="rounded-3xl border border-white/20 bg-white/5 p-8 text-center">
         <CheckCircle2 className="mx-auto size-12 text-accent" />
         <h3 className="mt-4 text-xl font-light tracking-tight text-white">
@@ -172,11 +177,13 @@ export function ContactForm() {
           </button>
         )}
       </div>
+      </Swap>
     );
   }
 
   if (isLimitReached) {
     return (
+      <Swap id="limit">
       <div className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 md:p-8">
         <div className="flex items-center gap-3 text-accent">
           <Clock className="size-6 shrink-0" />
@@ -198,10 +205,12 @@ export function ContactForm() {
           </a>
         </div>
       </div>
+      </Swap>
     );
   }
 
   return (
+    <Swap id="form">
     <form
       onSubmit={handleSubmit}
       className="space-y-4 rounded-3xl border border-white/15 bg-white/[0.04] p-6 md:p-8">
@@ -291,11 +300,12 @@ export function ContactForm() {
 
       <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
 
-      {error && (
-        <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-xs text-rose-200">
-          {error}
+      {/* Pesan error membuka/menutup halus; jaraknya lewat padding supaya tidak melompat */}
+      <Collapse open={!!error} outerClassName="!mt-0" className="pt-4">
+        <div role="alert" className="rounded-xl border border-rose-400/30 bg-rose-500/10 p-3 text-xs text-rose-200">
+          {shownError}
         </div>
-      )}
+      </Collapse>
 
       <div className="flex flex-col items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
         <span className="text-xs text-white/50">
@@ -322,5 +332,6 @@ export function ContactForm() {
         </button>
       </div>
     </form>
+    </Swap>
   );
 }

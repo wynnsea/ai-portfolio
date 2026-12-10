@@ -20,11 +20,11 @@ function fill(items: { activity: Activity; index: number }[]): Item[] {
   return Array.from({ length: repeat }, (_, r) => items.map((it) => ({ ...it, duplicate: r > 0 }))).flat();
 }
 
-function Row({ items, x, reduced }: { items: Item[]; x: MotionValue<string>; reduced: boolean }) {
+function Row({ items, x, reduced, tilt }: { items: Item[]; x: MotionValue<string>; reduced: boolean; tilt: string }) {
   return (
     // Baris dimiringkan tipis seperti pita diagonal. Dibuat lebih lebar dari layar (-mx-[6vw])
     // supaya ujung yang miring tidak terlihat terpotong; section induk memakai overflow-hidden.
-    <div className="-mx-[6vw] -rotate-[2.5deg]">
+    <div className={`-mx-[6vw] ${tilt}`}>
       {/* Tanpa gerak (prefers-reduced-motion): baris bisa digeser manual */}
       <div className={`py-4 ${reduced ? "overflow-x-auto" : "overflow-hidden"}`}>
         <motion.div style={reduced ? undefined : { x }} className="flex w-max gap-5 px-6 md:gap-8">
@@ -61,8 +61,9 @@ export function ActivityRows({ activities }: { activities: Activity[] }) {
 
   return (
     <div ref={ref} className="space-y-8 py-6 md:space-y-12 md:py-10">
-      <Row items={fill(top)} x={topX} reduced={reduced} />
-      <Row items={fill(bottom)} x={bottomX} reduced={reduced} />
+      {/* Baris atas miring dari kanan atas ke kiri bawah; baris bawah sebaliknya (kiri atas ke kanan bawah), lebih landai */}
+      <Row items={fill(top)} x={topX} reduced={reduced} tilt="-rotate-[2.5deg]" />
+      <Row items={fill(bottom)} x={bottomX} reduced={reduced} tilt="rotate-[1.2deg]" />
     </div>
   );
 }

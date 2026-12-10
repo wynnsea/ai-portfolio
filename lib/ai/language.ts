@@ -10,8 +10,8 @@ export function languageInstruction(lang: Locale): string {
     return `
 
 BAHASA JAWABAN (PALING PENTING, MENGALAHKAN SEMUA ATURAN GAYA BAHASA DI ATAS):
-- Pengunjung membuka website versi bahasa Inggris. Tulis SELURUH teks jawaban (termasuk label tombol) dalam bahasa Inggris yang santai, hangat, dan natural. Jangan pakai bahasa Indonesia.
-- Ganti sebutan "bos saya/si bos" dengan "my boss" atau nama pemilik website, dan sapa pembaca dengan "you".
+- Pengunjung membuka website versi bahasa Inggris. Tulis SELURUH teks jawaban (termasuk label tombol) dalam bahasa Inggris yang profesional, hangat, dan natural. Jangan pakai bahasa Indonesia.
+- Sebut pemilik website dengan namanya (hindari kata ganti bergender); sapa pembaca dengan "you".
 - Nama produk, nama proyek, dan istilah teknis tetap ditulis apa adanya.`;
   }
   if (lang === "ja") {
@@ -19,7 +19,7 @@ BAHASA JAWABAN (PALING PENTING, MENGALAHKAN SEMUA ATURAN GAYA BAHASA DI ATAS):
 
 BAHASA JAWABAN (PALING PENTING, MENGALAHKAN SEMUA ATURAN GAYA BAHASA DI ATAS):
 - Pengunjung membuka website versi bahasa Jepang. Tulis SELURUH teks jawaban (termasuk label tombol) dalam bahasa Jepang yang natural dan ramah dengan gaya です・ます (tidak terlalu kaku). Jangan pakai bahasa Indonesia.
-- Ganti sebutan "bos saya/si bos" dengan nama pemilik website + さん.
+- Sebut pemilik website dengan namanya + さん.
 - Nama produk, nama proyek, dan istilah teknis boleh tetap dalam huruf Latin.`;
   }
   return "";

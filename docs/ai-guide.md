@@ -149,6 +149,11 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
 - Transisi antar section memakai `<Wave from="..."/>`, dengan `from` = warna section **sebelumnya** (`white` | `tertiary` | `primary`). Lumba-lumba hanya muncul saat `from="white"`.
 - Easing standar: `ease-expo` (cubic-bezier 0.16, 1, 0.3, 1). Durasi transisi biasanya 500 ms untuk hover dan 1000 sampai 1200 ms untuk gerakan besar.
 - Scrollbar disembunyikan. Ada water cursor dan preloader; jangan menambah efek kursor atau loader lain.
+- **Semua yang muncul setelah diklik wajib punya animasi masuk & keluar** (dropdown, popup, panel, pesan error, isi tab).
+  Pakai `AnimatePresence` + `motion`, atau helper di `components/motion/presence.tsx`:
+  `Collapse` (buka/tutup dengan tinggi + fade; jarak pakai padding di `className`), `Swap` (fade silang saat isi berganti),
+  dan `useLastValue` (isi tetap terlihat selama animasi keluar). Jangan render `{open && <div/>}` tanpa animasi.
+- Jangan menampilkan skeleton/kerangka hasil sebelum pengguna melakukan apa pun; cukup ikon + ajakan singkat.
 
 ### Pola section homepage (wajib diikuti)
 
@@ -174,18 +179,28 @@ Kerangka section tetap sama di semua section:
 
 | Section | Komponen | Karakter |
 |---|---|---|
-| 02 Tentang Saya | `AboutHeader` | judul dua baris bertangga, teks Jepang vertikal, huruf naik dari mask |
-| 03 Proyek | `ProjectsHeader` | angka outline raksasa yang hanyut (scrub), judul terbuka dari kiri |
-| 04 Kredensial | `CertificationsHeader` | segel bundar berputar ikut scroll, label scramble, rata tengah |
-| 05 Kegiatan | `ActivitiesHeader` | huruf bergelombang lalu rata saat discroll, rata kanan |
-| 06 Blog | `BlogHeader` | masthead koran, judul miring besar, huruf berputar 3D |
-| 07 Job Match | `JobMatchHeader` | dua kata disambung garis gelombang (DrawSVG) |
-| 08 Ekosistem | `EcosystemHeader` | orbit kanji produk mengelilingi 港 |
+| 02 Tentang Saya | `AboutHeader` | label + judul Jepang dipisah garis, judul dengan "pil" foto di tengah kalimat, daftar fakta di kanan |
+| 03 Proyek | `ProjectsHeader` | gaya gambar kerja: garis ukur di atas judul (jumlah proyek) dan di kanan (rentang tahun), judul paling besar |
+| 04 Ekosistem | `EcosystemHeader` | judul naik dari garis air dengan pantulan bergaris (wadah dibalik `-scale-y-100`), kanji produk jadi pelampung |
+| 05 Kredensial | `CertificationsHeader` | kolom kiri sticky di samping daftar `CertRow`, label scramble, segel 証 berputar ikut scroll |
+| 06 Job Match | `JobMatchHeader` | rata tengah: "Job" dan "Match" ditarik garis ke simpul SEA AI (海) yang berdenyut seperti sonar |
+| 07 Kegiatan | `ActivitiesHeader` | jumlah kegiatan sebagai turus 正 yang digambar coretan demi coretan, deskripsi di kanan atas |
+| 08 Blog | `BlogHeader` | kertas naskah genkō yōshi: judul diketik per kotak, kursor berkedip di kotak berikutnya |
+
+Baris foto kegiatan (`components/activities/activity-rows.tsx`) sengaja miring berlawanan: baris atas `-rotate-[2.5deg]`
+(kanan atas ke kiri bawah), baris bawah `rotate-[1.2deg]` (kiri atas ke kanan bawah, lebih landai).
 
 Untuk section baru, **buat varian header baru** di file itu, jangan menyalin varian yang sudah ada. Aturan bersamanya:
 - Tetap ada label `NN / Nama` (`text-xs uppercase tracking-[0.25em] text-secondary`), satu `h2`, dan deskripsi singkat.
+- **Jumlah item jangan tampil sebagai angka dua digit besar tanpa satuan**; mudah tertukar dengan nomor section.
+  Pakai `(04)` kecil di samping judul, atau teks bersatuan dari `fmtCount(dict.<section>.count, n)` ("5 projects", "6 kegiatan").
+- **Jangan menumpuk dua ukuran teks** (`${titleClass} text-[...]`): urutan CSS Tailwind tidak mengikuti urutan class, jadi
+  salah satunya kalah diam-diam. Butuh ukuran lain? Pakai `titleStyle` + ukuran sendiri. Judul berhuruf Jepang yang panjang
+  (mis. プロジェクト) perlu ukuran lebih kecil (`isCjk`).
 - Pakai helper `useHeaderMotion` (animasi hanya jalan di `prefers-reduced-motion: no-preference`) dan `splitReveal` (SplitText).
-- Animasi masuk dipicu sekali (`enter(root)`); efek scrub dipakai tipis. Elemen dekoratif `aria-hidden`.
+  Tanpa animasi, header harus tampil lengkap (cek dengan reduced motion).
+- Animasi masuk dipicu sekali (`enter(root)`); efek scrub dipakai tipis. Animasi berulang (mis. denyut sonar) dijeda lewat
+  `ScrollTrigger` `onToggle` saat header tidak terlihat. Elemen dekoratif `aria-hidden`.
 - Plugin GSAP diimpor dari `lib/gsap.ts`, bukan langsung dari `gsap/*`.
 
 ### Hero
@@ -206,11 +221,15 @@ Aturan:
   | 01 | Perkenalan (statement) | statement | white |
   | 02 | Tentang Saya | about | tertiary |
   | 03 | Karya Pilihan | projects | white |
-  | 04 | Kredensial | certifications | tertiary |
-  | 05 | Di Luar Kerja | activities | white |
-  | 06 | Tulisan | blog | tertiary |
-  | 07 | Untuk Rekruter (Job Match) | job-match | white |
-  | 08 | Wynnsea (Ekosistem) | ecosystem | tertiary |
+  | 04 | Wynnsea (Ekosistem) | ecosystem | tertiary |
+  | 05 | Kredensial | certifications | white |
+  | 06 | Untuk Rekruter (Job Match) | job-match | tertiary |
+  | 07 | Di Luar Kerja | activities | white |
+  | 08 | Tulisan | blog | tertiary |
+  | 09 | Kontak (footer) | contact | primary |
+
+  Alasan urutan: siapa saya → karya & produk → bukti (sertifikat) → alat untuk rekruter → kegiatan & tulisan.
+  Menu navbar (`site.nav` di `lib/site.ts`) mengikuti urutan yang sama.
   | – | Kontak / footer | – | primary |
 
   Section baru ditambahkan sebelum footer, dengan nomor berikutnya, latar kebalikan section sebelumnya, `Wave from` yang sesuai, dan footer `Wave from` disesuaikan.
@@ -236,7 +255,11 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 
 ## 7. Gaya tulisan (copy)
 
-- Bahasa Indonesia, sudut pandang orang pertama **"saya"**, menyapa pembaca dengan **"kamu"**. Santai tapi rapi, tidak alay.
+- Bahasa Indonesia, sudut pandang orang pertama **"saya"**, menyapa pembaca dengan **"kamu"**.
+- **Profesional namun ramah.** Pembacanya bisa rekruter. Tidak memakai slang ("bikin", "nyambungin", "ngulik",
+  "gak", "banget", "yuk", "waduh", "kepoin") dan tidak menyebut pemilik sebagai "bos saya". Contoh: bukan
+  "Saya suka menyambungkan AI ke sistem", melainkan "Saya membangun aplikasi web dan mobile berbasis AI".
+  Aturan yang sama berlaku untuk prompt SEA AI (`lib/ai/sea-graph.ts`, `lib/ai/workflows.ts`).
 - Kalimat pendek dan konkret. Sebut apa yang dibuat dan hasilnya, bukan kata sifat besar.
 - Hindari gaya tulisan AI:
   - kata seperti "revolusioner", "inovatif", "memukau", "seamless", "solusi terdepan", "tingkatkan produktivitasmu"
@@ -263,11 +286,12 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 
 ## 7a. Multi bahasa (Indonesia, Inggris, Jepang)
 
-- URL: Indonesia di `/` (tanpa prefix), Inggris di `/en/...`, Jepang di `/ja/...`. Halaman ada di
-  `app/(site)/[lang]/`. `proxy.ts` menulis ulang URL tanpa prefix ke `/id/...` dan mengalihkan `/id/...` ke versi tanpa prefix.
+- URL: **Inggris = default** di `/` (tanpa prefix), Indonesia di `/id/...`, Jepang di `/ja/...`. Halaman ada di
+  `app/(site)/[lang]/`. `proxy.ts` menulis ulang URL tanpa prefix ke `/en/...` dan mengalihkan `/en/...` ke versi tanpa prefix.
+  Bahasa default URL (`defaultLocale`) berbeda dari bahasa SUMBER konten database (selalu Indonesia).
 - **Teks UI tidak boleh di-hardcode.** Semua teks ada di `lib/i18n/dictionaries/{id,en,ja}.ts`.
   `id.ts` adalah sumber kebenaran; `en.ts` dan `ja.ts` wajib punya kunci yang sama (dicek TypeScript).
-  Tambah teks baru = tambah kunci di ketiga file, dengan terjemahan yang natural (EN: santai, "I"; JA: です・ます yang tidak kaku).
+  Tambah teks baru = tambah kunci di ketiga file, dengan terjemahan yang natural (EN: profesional namun ramah, "I"; JA: です・ます yang tidak kaku).
 - Komponen client: `const { lang, t, href } = useI18n()` dari `components/providers/i18n-provider.tsx`.
   Komponen server: terima prop `lang`, lalu `getDictionary(lang)` dari `lib/i18n`. Placeholder `{nama}` diisi dengan `fmt()`.
 - Link internal selalu lewat `href("/projects/x")` (client) atau `localePath(lang, "/projects/x")` (server). Jangan menulis `"/projects/x"` langsung.
@@ -275,7 +299,9 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Konten database diterjemahkan Gemini dan disimpan di kolom `i18n` (`{ en: {...}, ja: {...}, _hash }`).
   Daftar kolom yang diterjemahkan ada di `lib/i18n/content.ts`. Fungsi `getPublic*()` di `lib/public-api.ts` menerima `lang`
   dan memakai bahasa Indonesia kalau terjemahan belum ada. Terjemahan dibuat otomatis saat konten disimpan di admin
-  (`/api/admin/translate`), bisa diisi massal di Admin → Pengaturan → Website, dan bisa diedit manual (JSON) di form.
+  (`/api/admin/translate`), saat agen blog membuat/merevisi artikel, dan otomatis di belakang layar saat halaman dibuka
+  (`lib/i18n/auto-translate.ts` lewat `after()`, maksimal 12 baris per 10 menit). Bisa juga diisi massal di
+  Admin → Pengaturan → Website, dan diedit manual (JSON) di form.
   Tabel baru yang tampil di website juga perlu kolom `i18n` dan didaftarkan di `TRANSLATABLE_FIELDS`.
 - Fitur AI menerima `lang` di body request dan menambahkan `languageInstruction(lang)` (`lib/ai/language.ts`) ke prompt.
 - Tampilan Jepang: huruf Jepang memakai Mincho lewat fallback font (lihat `html[lang="ja"]` di `globals.css`) dan
@@ -288,7 +314,11 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 2. Buat migrasi upsert ke `public.projects` (contoh: `supabase/migrations/20261129000000_flutter_projects.sql`). Field: slug, title, title_jp, kanji, tone (`light` | `mid` | `dark`), scope (`'Profesional'` | `'Personal'`), stage (`'Live'` | `'Development'`), category, year, role, summary, overview, challenge, approach (jsonb array string), results (jsonb array `{value,label}`), stack, links (`{demo, source}`), cover_url, gallery (`text[]` opsional), status.
 3. Atau tambahkan lewat Admin → Proyek. Isi teks harus berdasarkan kode proyek yang sebenarnya, jangan mengarang fitur.
 
-**Menambah produk ekosistem**: tambah satu objek di `lib/ecosystem.ts`, screenshot di `public/images/ecosystem/<id>.webp`, lalu atur span grid di `components/ecosystem-section.tsx`. Pastikan total span per baris = 12.
+**Menambah produk ekosistem**: tambah satu objek di `lib/ecosystem.ts` (+ teks `ecosystem.products.<id>` di ketiga kamus) dan
+screenshot 1440×900 di `public/images/ecosystem/<nama>.webp`. Screenshot wajib menampilkan produk sedang dipakai dengan
+**gambar asli** (mis. foto sudah diunggah; foto contoh ada di `~/Documents/project/phototemplate/scripts/sample-photos/`),
+bukan popup, placeholder, atau kerangka kosong. Kalau screenshot diganti, pakai nama file baru supaya cache gambar ikut baru.
+Portfolio ini sendiri tidak ditampilkan sebagai produk ekosistem. Tiap produk tampil sebagai satu baris (bukan bento grid).
 
 **Menambah menu admin**: lihat bagian 4 (api.ts → resources.tsx → page → nav).
 

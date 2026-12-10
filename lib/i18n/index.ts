@@ -5,7 +5,7 @@ import { defaultLocale, hasLocale, localeMeta, type Locale } from "./config";
 
 export type { Dictionary };
 export * from "./config";
-export { fmt } from "./format";
+export { fmt, fmtCount } from "./format";
 
 const dictionaries: Record<Locale, Dictionary> = { id, en, ja };
 
@@ -31,7 +31,8 @@ export function readTimeFor(readTime: string, lang: Locale): string {
 
 /** Periode "Okt 2026 - Sekarang" ditulis dengan nama bulan & kata "Sekarang" sesuai bahasa */
 export function periodFor(period: string, lang: Locale): string {
-  if (lang === defaultLocale) return period;
+  // Teks periode ditulis dalam bahasa Indonesia (lib/site.ts)
+  if (lang === "id") return period;
   const idDict = dictionaries.id.about;
   const t = dictionaries[lang].about;
   return period

@@ -1,5 +1,7 @@
 "use client";
 
+import { Collapse, Swap } from "@/components/motion/presence";
+
 import { useState } from "react";
 import type { ExplainLevel } from "@/lib/ai/types";
 import { AiBadge, ThinkingDots, Typewriter } from "@/components/ai/typewriter";
@@ -69,8 +71,10 @@ export function ProjectExplainer({ slug }: { slug: string }) {
           </button>
         ))}
       </div>
-      {active && (
-        <div aria-live="polite" className="mt-6 min-h-16 border-t border-line pt-6 text-base leading-relaxed md:text-lg">
+      {/* Panel penjelasan membuka halus; isinya berganti (memuat → teks) dengan fade silang */}
+      <Collapse open={!!active} className="pt-6">
+        <div aria-live="polite" className="min-h-16 border-t border-line pt-6 text-base leading-relaxed md:text-lg">
+          <Swap id={loading && !text ? "loading" : text ? `text-${active}` : error ? "error" : "empty"}>
           {loading && !text ? (
             <div className="space-y-3 animate-pulse" aria-busy="true" aria-label={t.preparing}>
               <div className="flex items-center gap-2 text-xs text-secondary">
@@ -86,8 +90,9 @@ export function ProjectExplainer({ slug }: { slug: string }) {
           ) : error ? (
             <p className="text-sm text-secondary">{error}</p>
           ) : null}
+          </Swap>
         </div>
-      )}
+      </Collapse>
     </div>
   );
 }

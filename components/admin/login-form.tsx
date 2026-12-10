@@ -1,4 +1,5 @@
 "use client";
+import { Collapse, useLastValue } from "@/components/motion/presence";
 
 import { useState } from "react";
 import Image from "next/image";
@@ -21,6 +22,7 @@ export function LoginForm() {
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const shownError = useLastValue(error);
   const [loggedOutNotice, setLoggedOutNotice] = useState(loggedOutParam);
 
   const submit = async (e: React.FormEvent) => {
@@ -88,7 +90,7 @@ export function LoginForm() {
         </p>
 
         {/* Notifikasi jika baru saja logout */}
-        {loggedOutNotice && (
+        <Collapse open={loggedOutNotice}>
           <div
             role="status"
             className="mt-5 flex items-center gap-2.5 rounded-2xl bg-emerald-50/90 px-4 py-3 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200"
@@ -96,7 +98,7 @@ export function LoginForm() {
             <CheckCircle2 className="size-4 shrink-0 text-emerald-600" />
             <span>Kamu telah berhasil keluar dari panel admin.</span>
           </div>
-        )}
+        </Collapse>
 
         <form onSubmit={submit} className="mt-6 sm:mt-7 space-y-4" noValidate>
           <label className="block">
@@ -154,14 +156,14 @@ export function LoginForm() {
             </span>
           </div>
 
-          {error && (
+          <Collapse open={!!error}>
             <p
               role="alert"
               className="rounded-2xl bg-rose-50/90 px-4 py-3 text-xs text-rose-600 ring-1 ring-rose-200"
             >
-              {error}
+              {shownError}
             </p>
-          )}
+          </Collapse>
 
           <button
             type="submit"

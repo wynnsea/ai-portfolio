@@ -1,9 +1,10 @@
-// Bahasa yang didukung website publik. Indonesia = default dan tanpa prefix URL (wynnsea.my.id/),
-// Inggris di /en, Jepang di /ja. Proxy menulis ulang URL tanpa prefix ke segmen internal /id.
+// Bahasa yang didukung website publik. Inggris = default dan tanpa prefix URL (wynnsea.my.id/),
+// Indonesia di /id, Jepang di /ja. Proxy menulis ulang URL tanpa prefix ke segmen internal /en.
+// Catatan: bahasa SUMBER konten database tetap Indonesia (lihat lib/i18n/content.ts), terpisah dari bahasa default URL.
 
-export const locales = ["id", "en", "ja"] as const;
+export const locales = ["en", "id", "ja"] as const;
 export type Locale = (typeof locales)[number];
-export const defaultLocale: Locale = "id";
+export const defaultLocale: Locale = "en";
 
 export const hasLocale = (value: string | undefined | null): value is Locale =>
   !!value && (locales as readonly string[]).includes(value);
@@ -24,8 +25,8 @@ export const localeMeta: Record<Locale, { html: string; og: string; dateLocale: 
 
 /**
  * Tambahkan prefix bahasa ke path internal.
- *   localePath("id", "/projects/x") → "/projects/x"
- *   localePath("en", "/")           → "/en"
+ *   localePath("en", "/projects/x") → "/projects/x"
+ *   localePath("id", "/")           → "/id"
  *   localePath("ja", "/#about")     → "/ja#about"
  */
 export function localePath(lang: Locale, path: string = "/"): string {
@@ -36,7 +37,7 @@ export function localePath(lang: Locale, path: string = "/"): string {
   return `/${lang}${clean}`;
 }
 
-/** Pisahkan prefix bahasa dari pathname URL browser: "/en/blog/x" → { lang: "en", path: "/blog/x" } */
+/** Pisahkan prefix bahasa dari pathname URL browser: "/ja/blog/x" → { lang: "ja", path: "/blog/x" } */
 export function splitLocale(pathname: string): { lang: Locale; path: string } {
   const [, first, ...rest] = pathname.split("/");
   if (hasLocale(first) && first !== defaultLocale) {

@@ -6,7 +6,7 @@ import { Wave } from "@/components/wave";
 import { ActivitiesHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
-import { getDictionary, localePath, type Locale } from "@/lib/i18n";
+import { fmtCount, getDictionary, localePath, type Locale } from "@/lib/i18n";
 
 export function ActivitiesSection({ activities, lang = "id" }: { activities: Activity[]; lang?: Locale }) {
   const t = getDictionary(lang).activities;
@@ -26,8 +26,8 @@ export function ActivitiesSection({ activities, lang = "id" }: { activities: Act
           label={t.label}
           title={t.title}
           count={activities.length}
+          countLabel={fmtCount(t.count, activities.length)}
           description={t.description}
-          unit={t.unit}
         />
 
         {activities.length === 0 && <EmptyState kanji="活" title={t.empty} className="mt-16 md:mt-24" />}

@@ -9,7 +9,7 @@ export function ContactFooter({ settings, lang = "id" }: { settings: SiteSetting
   const t = getDictionary(lang).contact;
   return (
     <footer id="contact" className="relative overflow-hidden bg-primary py-28 text-white md:py-40">
-      {/* Section di atasnya sekarang Ekosistem (latar tertiary) */}
+      {/* Section di atasnya: Blog (latar tertiary) */}
       <Wave from="tertiary" />
       <Parallax offset={-80} className="pointer-events-none absolute bottom-0 left-0 right-0 select-none">
         <p aria-hidden className="whitespace-nowrap text-[22vw] font-semibold leading-none tracking-[-0.06em] text-white/[0.04]">

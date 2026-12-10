@@ -8,7 +8,7 @@ import { BlogList } from "@/components/blog/blog-list";
 import { Wave } from "@/components/wave";
 import { BlogHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
-import { formatDateFor, getDictionary, localePath, readTimeFor, type Locale } from "@/lib/i18n";
+import { fmtCount, formatDateFor, getDictionary, localePath, readTimeFor, type Locale } from "@/lib/i18n";
 
 export function BlogSection({ posts, lang = "id" }: { posts: Post[]; lang?: Locale }) {
   const t = getDictionary(lang).blog;
@@ -29,10 +29,9 @@ export function BlogSection({ posts, lang = "id" }: { posts: Post[]; lang?: Loca
         <BlogHeader
           label={t.label}
           title={t.title}
-          count={posts.length}
-          description={t.description}
           titleJp={t.titleJp}
-          unit={t.unit}
+          countLabel={fmtCount(t.count, posts.length)}
+          description={t.description}
         />
 
         {featured ? (

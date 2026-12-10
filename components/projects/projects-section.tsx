@@ -1,5 +1,5 @@
 import type { Project } from "@/lib/projects";
-import { getDictionary, type Locale } from "@/lib/i18n";
+import { fmtCount, getDictionary, type Locale } from "@/lib/i18n";
 import { Parallax } from "@/components/motion/parallax";
 import { ProjectsPinned } from "@/components/projects/projects-pinned";
 import { Wave } from "@/components/wave";
@@ -10,6 +10,10 @@ export function ProjectsSection({ projects, lang = "id" }: { projects: Project[]
   const t = getDictionary(lang).projects;
   const professional = projects.filter((p) => p.scope === "Profesional");
   const personal = projects.filter((p) => p.scope === "Personal");
+  // Rentang tahun untuk garis ukur di header, mis. "2024–2026"
+  const years = projects.flatMap((p) => p.year.match(/\d{4}/g) ?? []).map(Number);
+  const [from, to] = [Math.min(...years), Math.max(...years)];
+  const yearSpan = years.length === 0 ? undefined : from === to ? String(from) : `${from}–${to}`;
 
   return (
     /* overflow-x-clip (bukan overflow-hidden) supaya pin GSAP tetap jalan tanpa memicu scroll samping */
@@ -27,11 +31,11 @@ export function ProjectsSection({ projects, lang = "id" }: { projects: Project[]
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <ProjectsHeader
-          number="03"
           label={t.label}
           title={t.title}
-          count={projects.length}
           description={t.description}
+          countLabel={fmtCount(t.count, projects.length)}
+          years={yearSpan}
         />
       </div>
 

@@ -1,3 +1,5 @@
+import { after, connection } from "next/server";
+import { ensureTranslations } from "@/lib/i18n/auto-translate";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
@@ -79,6 +81,11 @@ function GalleryTile({ tile, n, lang }: { tile: Tile; n: number; lang: Locale })
 }
 
 async function GalleryContent({ lang }: { lang: Locale }) {
+  // Konten yang belum punya terjemahan EN/JA diterjemahkan di belakang layar setelah halaman terkirim.
+  // connection() dulu: saat prerender (build/cek dev) baris ini tidak pernah lewat, jadi Date.now() di
+  // ensureTranslations hanya berjalan saat melayani pengunjung (error "blocking-prerender-current-time").
+  await connection();
+  after(ensureTranslations);
   const t = getDictionary(lang).activities;
   const [activities, settings] = await Promise.all([getPublicActivities(lang), getPublicSettings(lang)]);
 

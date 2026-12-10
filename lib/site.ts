@@ -10,7 +10,7 @@ export const site = {
   role: "Junior AI Engineer",
   tagline: "junior AI engineer",
   description:
-    "Lulusan Politeknik Takumi yang suka ngulik integrasi AI. Saya nyambungin LLM, API, dan data jadi aplikasi web yang beneran kepake.",
+    "Lulusan D3 Teknologi Informasi Politeknik Takumi. Saya membangun aplikasi web dan mobile berbasis AI, dari integrasi LLM dan RAG hingga otomasi alur kerja.",
   // Deskripsi netral untuk metadata (judul tab & mesin pencari)
   metaDescription:
     "Portfolio Wayan, junior AI engineer lulusan Politeknik Takumi yang berfokus pada integrasi AI ke aplikasi web.",
@@ -36,13 +36,14 @@ export const site = {
     { value: "3", label: "Tahun ngulik" },
   ],
   nav: [
+    // Urutan sama dengan urutan section di beranda
     { label: "Tentang Saya", href: "#about" },
     { label: "Proyek", href: "#projects" },
+    { label: "Ekosistem", href: "#ecosystem" },
     { label: "Sertifikasi", href: "#certifications" },
+    { label: "Job Match", href: "#job-match" },
     { label: "Kegiatan", href: "#activities" },
     { label: "Blog", href: "#blog" },
-    { label: "Job Match", href: "#job-match" },
-    { label: "Ekosistem", href: "#ecosystem" },
   ],
   socials: [
     { label: "GitHub", href: "https://github.com/wynnsea" },

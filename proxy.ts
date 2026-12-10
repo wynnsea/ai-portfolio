@@ -13,9 +13,9 @@ import { defaultLocale, hasLocale } from "@/lib/i18n/config";
  *   (tanda subdomain admin sudah disiapkan), supaya tidak terkunci dari admin sebelum itu.
  *   Deployment preview (*.vercel.app) tidak diblokir, jadi admin tetap bisa dites di sana.
  * - Bahasa website publik (halaman ada di app/(site)/[lang]):
- *     /, /projects/x      → ditulis ulang ke /id, /id/projects/x (Indonesia tanpa prefix)
- *     /en/..., /ja/...    → diteruskan apa adanya
- *     /id/...             → dialihkan ke versi tanpa prefix supaya tidak ada URL ganda
+ *     /, /projects/x      → ditulis ulang ke /en, /en/projects/x (Inggris = default, tanpa prefix)
+ *     /id/..., /ja/...    → diteruskan apa adanya
+ *     /en/...             → dialihkan ke versi tanpa prefix supaya tidak ada URL ganda
  */
 
 /** Path di root app/ yang bukan halaman berbahasa (jangan ditulis ulang ke /id) */

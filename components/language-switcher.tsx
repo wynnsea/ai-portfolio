@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
@@ -48,21 +49,27 @@ export function LanguageSwitcher({
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={`${t.language.label}: ${localeLabels[lang].name}`}
-        className="flex h-10 items-center gap-1.5 rounded-full border border-line px-3 text-[11px] tracking-[0.08em] text-primary transition-colors hover:border-primary"
+        className="flex h-10 items-center gap-2 rounded-full border border-line px-4 font-sans text-xs text-primary transition-colors hover:border-primary"
       >
-        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8">
           <circle cx="12" cy="12" r="9" />
           <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
         </svg>
         {localeLabels[lang].short}
-        <span aria-hidden className={`text-[9px] transition-transform ${open ? "rotate-180" : ""}`}>
+        <span aria-hidden className={`text-[9px] transition-transform duration-300 ease-expo ${open ? "rotate-180" : ""}`}>
           ▾
         </span>
       </button>
+      {/* Muncul & hilang dengan animasi (fade + geser + skala dari arah tombol) */}
+      <AnimatePresence>
       {open && (
-        <ul
+        <motion.ul
+          initial={{ opacity: 0, y: placement === "up" ? 8 : -8, scale: 0.96 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: placement === "up" ? 6 : -6, scale: 0.97 }}
+          transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
           className={`absolute z-10 min-w-44 overflow-hidden rounded-2xl bg-white p-1.5 shadow-[0_20px_40px_-20px_rgba(42,86,119,0.5)] ring-1 ring-line ${
-            placement === "up" ? "bottom-12 left-0" : "right-0 top-12"
+            placement === "up" ? "bottom-12 left-0 origin-bottom-left" : "right-0 top-12 origin-top-right"
           }`}
         >
           {locales.map((l) => (
@@ -87,8 +94,9 @@ export function LanguageSwitcher({
               </Link>
             </li>
           ))}
-        </ul>
+        </motion.ul>
       )}
+      </AnimatePresence>
     </div>
   );
 }

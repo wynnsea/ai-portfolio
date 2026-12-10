@@ -14,8 +14,8 @@ export type EcosystemProduct = {
   summary: string;
   tags: string[];
   cta?: string;
-  /** Screenshot di public/images/ecosystem/ */
-  image?: string;
+  /** Screenshot asli produk di public/images/ecosystem/ (wajib, tanpa placeholder) */
+  image: string;
 };
 
 export const ecosystem: EcosystemProduct[] = [
@@ -56,16 +56,19 @@ export const ecosystem: EcosystemProduct[] = [
       "Photobooth online gratis: foto pakai kamera, pilih frame karakter favorit, lalu langsung unduh. Fotonya diproses di browser, tidak dikirim ke server.",
     tags: ["Kamera", "Gratis"],
     cta: "Coba foto",
-    image: "/images/ecosystem/photobooth.webp",
+    image: "/images/ecosystem/photobooth-upload.webp",
   },
   {
-    id: "portfolio",
-    name: "Portfolio & SEA AI",
-    kanji: "港",
-    domain: "wynnsea.my.id",
-    status: "Kamu di sini",
+    id: "phototemplate",
+    name: "Photo Template",
+    kanji: "枠",
+    domain: "phototemplate.wynnsea.my.id",
+    href: "https://phototemplate.wynnsea.my.id",
+    status: "Live",
     summary:
-      "Pelabuhan utama Wynnsea: profil, proyek (termasuk aplikasi mobile seperti Wynnsea Agent), blog, dan SEA AI yang bisa kamu ajak ngobrol soal pengalaman saya atau dicocokkan dengan lowongan kerja.",
-    tags: ["Next.js", "Supabase", "RAG"],
+      "Studio template foto siap pakai: pilih desain (Natal, kolase, recap, scrapbook, dan lainnya), upload foto, lalu unduh atau bagikan. Semua foto diproses di perangkat sendiri.",
+    tags: ["Template foto", "Gratis"],
+    cta: "Pilih template",
+    image: "/images/ecosystem/phototemplate-editor.webp",
   },
 ];

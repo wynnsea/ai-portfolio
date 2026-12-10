@@ -1,4 +1,4 @@
-import { about } from "@/lib/site";
+import { about, site } from "@/lib/site";
 import type { SiteSettings } from "@/lib/public-api";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
@@ -34,7 +34,18 @@ export function AboutSection({ settings, lang = "id" }: { settings?: SiteSetting
       </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
-        <AboutHeader label={t.label} title={t.title} titleJp="私について" />
+        <AboutHeader
+          label={t.label}
+          title={t.title}
+          titleJp="私について"
+          photo={site.heroPhoto}
+          facts={[
+            { label: t.facts.role, value: role },
+            { label: t.facts.base, value: settings?.location || site.location },
+            { label: t.facts.focus, value: t.facts.focusValue },
+            { label: t.facts.languages, value: t.facts.languagesValue },
+          ]}
+        />
 
         <div className="mt-16 grid gap-16 md:grid-cols-12 md:gap-10">
           <div className="space-y-8 md:col-span-7">

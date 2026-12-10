@@ -6,20 +6,11 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { Certification } from "@/lib/certifications";
-import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
-
-// Gaya sama dengan card project (miring, parallax beda-beda), tapi lebih rapat
-const layouts = [
-  { offset: 30, rotate: "-rotate-2", shift: "lg:mt-0" },
-  { offset: -40, rotate: "rotate-[1.5deg]", shift: "lg:mt-20" },
-  { offset: 50, rotate: "-rotate-1", shift: "lg:mt-6" },
-  { offset: -30, rotate: "rotate-2", shift: "lg:mt-24" },
-];
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -100,55 +91,83 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
   );
 }
 
-export function CertCard({ cert, index }: { cert: Certification; index: number }) {
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/**
+ * Satu sertifikat = satu baris daftar: gambar sertifikat (klik = lihat ukuran penuh) dan detailnya.
+ * Dipakai di kolom kanan section Kredensial, di samping header yang menempel (sticky).
+ */
+export function CertRow({ cert, index }: { cert: Certification; index: number }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
-  const layout = layouts[index % layouts.length];
-  const meta = [cert.issuer, cert.year].filter(Boolean).join(" · ");
   const { t: dict } = useI18n();
   const t = dict.certifications;
+  const meta = [cert.issuer, cert.year].filter(Boolean).join(" · ");
 
   return (
-    <Parallax offset={layout.offset} className={`relative hover:z-20 ${layout.shift}`}>
-      <Reveal delay={index * 0.08}>
-        <button
-          type="button"
-          onClick={() => cert.cover && setOpen(true)}
-          aria-label={cert.cover ? fmt(t.viewAria, { title: cert.title }) : undefined}
-          className={`group block w-full text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${layout.rotate} ${
-            cert.cover ? "cursor-zoom-in" : "cursor-default"
-          }`}
-        >
-          <div className="relative overflow-hidden shadow-[0_24px_50px_-28px_rgba(42,86,119,0.45)]">
+    <li className="group border-t border-line last:border-b">
+      <Reveal delay={index * 0.06}>
+        <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-5 py-7 sm:grid-cols-[9rem_minmax(0,1fr)] md:gap-8 md:py-9">
+          <button
+            type="button"
+            onClick={() => cert.cover && setOpen(true)}
+            disabled={!cert.cover}
+            aria-label={cert.cover ? fmt(t.viewAria, { title: cert.title }) : undefined}
+            className="relative block aspect-[4/5] w-full overflow-hidden rounded-xl bg-white shadow-[0_18px_40px_-24px_rgba(42,86,119,0.5)] ring-1 ring-line transition-transform duration-700 ease-expo enabled:cursor-zoom-in group-hover:-translate-y-1 group-hover:-rotate-1"
+          >
             {cert.cover ? (
-              // Sertifikat asli: berwarna & utuh (tidak dipotong) di atas bingkai putih
-              <div className="relative aspect-[4/5] bg-white p-3 md:p-4">
-                <div className="relative h-full w-full transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.04]">
-                  <Image src={cert.cover} alt="" fill sizes="(min-width: 1024px) 22vw, 45vw" unoptimized className="object-contain" />
-                </div>
-              </div>
+              <Image
+                src={cert.cover}
+                alt=""
+                fill
+                sizes="144px"
+                unoptimized={!cert.cover.startsWith("/")}
+                className="object-contain p-2 transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.04]"
+              />
             ) : (
-              <div className="transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.06]">
-                <ProjectCover project={cert} index={index} className="aspect-[4/5]" sizes="(min-width: 1024px) 22vw, 45vw" />
-              </div>
+              <ProjectCover project={cert} index={index} className="h-full w-full" sizes="144px" />
             )}
-            {cert.score && (
-              <span className="absolute left-3 top-3 rounded-full bg-primary px-2.5 py-1 text-[10px] font-medium text-white md:text-xs">
-                {fmt(t.score, { score: cert.score })}
-              </span>
-            )}
-            {cert.cover && (
-              <span className="pointer-events-none absolute left-1/2 top-1/2 grid size-20 -translate-x-1/2 -translate-y-1/2 scale-0 place-items-center rounded-full bg-primary text-[10px] font-medium uppercase tracking-[0.2em] text-white transition-transform duration-500 ease-expo group-hover:scale-100">
-                {dict.common.view}
-              </span>
-            )}
+          </button>
+
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-xs text-secondary">
+              <span className="tabular-nums">{pad(index + 1)}</span>
+              <span aria-hidden className="h-px w-6 bg-primary/30" />
+              <span>{cert.category}</span>
+              {cert.titleJp && <span className="font-jp">{cert.titleJp}</span>}
+            </p>
+            <h3 className="mt-2 text-2xl font-light leading-tight tracking-tight md:text-3xl">{cert.title}</h3>
+            {meta && <p className="mt-1.5 text-sm text-secondary">{meta}</p>}
+            {cert.note && <p className="mt-3 max-w-lg text-sm leading-relaxed text-secondary">{cert.note}</p>}
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 font-sans text-xs">
+              {cert.score && (
+                <span className="rounded-full bg-primary px-3 py-1 font-medium text-white">{fmt(t.score, { score: cert.score })}</span>
+              )}
+              {cert.cover && (
+                <button
+                  type="button"
+                  onClick={() => setOpen(true)}
+                  className="inline-flex items-center gap-1.5 border-b border-primary pb-0.5 font-medium text-primary"
+                >
+                  {dict.common.view} <span aria-hidden>↗</span>
+                </button>
+              )}
+              {cert.credentialUrl && (
+                <a
+                  href={cert.credentialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 border-b border-line pb-0.5 text-secondary transition-colors hover:border-primary hover:text-primary"
+                >
+                  {t.verify} <span aria-hidden>↗</span>
+                </a>
+              )}
+            </div>
           </div>
-          <h3 className="mt-4 text-lg font-light tracking-tight md:text-2xl">{cert.title}</h3>
-          <p className="mt-1 text-xs text-secondary">{meta}</p>
-        </button>
+        </div>
       </Reveal>
 
       <AnimatePresence>{open && cert.cover && <Lightbox cert={cert} onClose={close} />}</AnimatePresence>
-    </Parallax>
+    </li>
   );
 }

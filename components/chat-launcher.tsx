@@ -202,7 +202,7 @@ export function ChatLauncher() {
 
   function runAction(action: SeaAction) {
     // Tautan dari SEA AI tidak berprefix bahasa: tambahkan prefix bahasa aktif
-    const target = splitLocale(action.href).lang === "id" ? localePath(lang, action.href) : action.href;
+    const target = localePath(lang, splitLocale(action.href).path);
     const hash = action.href.startsWith("/#") ? action.href.slice(1) : null;
     if (hash && isHomePath(pathname ?? "/")) {
       lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });

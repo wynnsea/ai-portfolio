@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Eye, Inbox, Loader2, Mail, Pencil, Plus, Search, Send, Trash2, Upload } from "lucide-react";
 import type { Resource, Row } from "@/lib/admin/data";
 import { ApiError, deleteRow, getRow, listRows, saveRow, uploadFile, uploadPrivateFile } from "@/lib/admin/api";
+import { Collapse } from "@/components/motion/presence";
 import { Badge, Button, Field, Input, Modal, PageHeader, Select, Textarea, useToast } from "@/components/admin/ui";
 
 export type FieldDef = {
@@ -713,6 +714,8 @@ function CrudPageInner({
                         }}
                       />
                     </label>
+                    {/* Status upload muncul/hilang dengan animasi */}
+                    <Collapse open={!!uploadStatus[f.name]}>
                     {uploadStatus[f.name] && (
                       <p
                         role={uploadStatus[f.name].state === "error" ? "alert" : "status"}
@@ -728,6 +731,7 @@ function CrudPageInner({
                         {uploadStatus[f.name].message}
                       </p>
                     )}
+                    </Collapse>
                   </div>
                 ) : f.type === "image" || f.type === "images" ? (
                   <div className="space-y-3">

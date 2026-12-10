@@ -27,7 +27,7 @@ const tldrCache = (globalForWorkflowCache.__wynnseaTldrCacheV3 ??= new Map<strin
 const explainSchema = z.object({
   explanation: z
     .string()
-    .describe("Penjelasan proyek dalam 1 paragraf santai (3-5 kalimat) sesuai gaya audiens yang diminta dan 100% akurat sesuai data proyek."),
+    .describe("Penjelasan proyek dalam 1 paragraf yang profesional namun ramah (3-5 kalimat) sesuai gaya audiens yang diminta dan 100% akurat sesuai data proyek."),
 });
 
 const ExplainGraphAnnotation = Annotation.Root({
@@ -54,10 +54,10 @@ async function generateExplainNode(state: ExplainState): Promise<Partial<Explain
 
   const audienceInstruction: Record<ExplainLevel, string> = {
     recruiter: `Audiens: REKRUTER / HR.
-Jelaskan dengan gaya ngobrol santai tapi tetap profesional: fokus ke masalah nyata yang diberesin proyek ini, peran ${ownerName} (${p.role} selama ${p.duration}), hasil yang didapat, dan stack utama yang dipakai (${p.stack.join(", ")}).`,
+Jelaskan dengan gaya profesional namun ramah: fokus ke masalah nyata yang diselesaikan proyek ini, peran ${ownerName} (${p.role} selama ${p.duration}), hasil yang didapat, dan stack utama yang dipakai (${p.stack.join(", ")}).`,
     engineer: `Audiens: SESAMA DEVELOPER / ENGINEER.
-Jelaskan dengan gaya ngobrol antar-engineer yang santai: bahas tech stack-nya (${p.stack.join(", ")}), tantangan teknisnya, dan gimana cara ${ownerName} ngerakit alur sistem serta integrasi AI-nya.`,
-    awam: `Audiens: ORANG AWAM / BOCIL ("Jelasin kayak ke bocil").
+Jelaskan dengan gaya diskusi antar-engineer yang jelas: bahas tech stack-nya (${p.stack.join(", ")}), tantangan teknisnya, dan bagaimana ${ownerName} merancang alur sistem serta integrasi AI-nya.`,
+    awam: `Audiens: ORANG AWAM (bahasa sederhana).
 Pakai perumpamaan sehari-hari yang gampang banget dibayangin, seru, dan sama sekali gak pakai istilah teknis yang njelimet. Intinya biar orang langsung paham apa yang dibikin ${ownerName} dan kenapa itu ngebantu banget.`,
   };
 
@@ -74,11 +74,11 @@ Pakai perumpamaan sehari-hari yang gampang banget dibayangin, seru, dan sama sek
   ].join("\n");
 
   const systemPrompt = `Kamu adalah SEA AI, asisten AI pribadi di website portofolio milik ${ownerName} (Wynnsea).
-Tugasmu jelasin proyek "${p.title}" buatan bos kamu dalam 1 paragraf yang ngalir santai, gak kaku, dan enak dibaca (3–5 kalimat, bahasa Indonesia kasual).
+Tugasmu menjelaskan proyek "${p.title}" buatan ${ownerName} dalam 1 paragraf yang mengalir, profesional namun ramah, dan mudah dibaca (3–5 kalimat).
 
 CARA MEMANGGIL & GAYA BAHASA:
-- Jangan melulu menyebut nama "${ownerName}". Panggil dia dengan sebutan akrab seperti **"bos saya"**, **"si bos"**, atau kata ganti **"dia"**.
-- Pakai kata-kata santai ("bikin", "pakai", "nyambungin", "gak", "banget", "biar") dan sapa pembaca dengan "kamu" kalau perlu.
+- Sebut pemilik dengan nama "${ownerName}" atau kata ganti "dia"; jangan memakai sebutan "bos saya" atau "si bos".
+- Bahasa rapi dan hangat, sapa pembaca dengan "kamu" bila perlu. Hindari slang ("bikin", "nyambungin", "gak", "banget").
 - Hindari bahasa kaku seperti "merupakan", "menggarap", "ia", "Anda", atau "mengandalkan".
 
 ATURAN ANTI-HALUSINASI:
@@ -157,7 +157,7 @@ export async function runProjectExplainGraph(
 
 const tldrSchema = z.object({
   points: z
-    .array(z.string().describe("Satu poin ringkasan penting yang santai, jelas, gak kaku (1 kalimat per poin)."))
+    .array(z.string().describe("Satu poin ringkasan penting yang jelas dan ringkas (1 kalimat per poin)."))
     .min(3)
     .max(4),
 });
@@ -189,10 +189,10 @@ async function prepareTldrNode(state: TldrState): Promise<Partial<TldrState>> {
 async function generateTldrNode(state: TldrState): Promise<Partial<TldrState>> {
   const { post, articleBody } = state;
 
-  const systemPrompt = `Kamu adalah SEA AI yang ngeringkas artikel blog milik Wayan (Wynnsea) jadi 3–4 poin TL;DR yang santai, jelas, dan gampang ditangkap intinya.
+  const systemPrompt = `Kamu adalah SEA AI yang ngeringkas artikel blog milik Wayan (Wynnsea) menjadi 3–4 poin TL;DR yang jelas, ringkas, dan mudah dipahami.
 
 GAYA BAHASA & ATURAN:
-- Pakai bahasa Indonesia kasual yang enak dibaca dan gak kaku (hindari kata "merupakan", "ia", "Anda").
+- Bahasa Indonesia yang rapi namun ramah; hindari slang dan kalimat yang kaku.
 - Ringkasan WAJIB 100% berasal dari isi <artikel> di bawah, jangan ngarang fakta di luar artikel.
 - Setiap poin cukup 1 kalimat singkat yang langsung ke intinya.`;
 

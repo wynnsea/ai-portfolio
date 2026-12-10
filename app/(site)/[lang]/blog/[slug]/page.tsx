@@ -1,3 +1,5 @@
+import { after, connection } from "next/server";
+import { ensureTranslations } from "@/lib/i18n/auto-translate";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -85,6 +87,11 @@ function Block({ block }: { block: PostBlock }) {
 
 // Isi halaman bergantung pada URL (`params`), jadi dirender di dalam <Suspense>.
 async function PostContent({ params }: { params: PageProps<"/[lang]/blog/[slug]">["params"] }) {
+  // Konten yang belum punya terjemahan EN/JA diterjemahkan di belakang layar setelah halaman terkirim.
+  // connection() dulu: saat prerender (build/cek dev) baris ini tidak pernah lewat, jadi Date.now() di
+  // ensureTranslations hanya berjalan saat melayani pengunjung (error "blocking-prerender-current-time").
+  await connection();
+  after(ensureTranslations);
   const { slug, lang: rawLang } = await params;
   if (!hasLocale(rawLang)) notFound();
   const lang: Locale = rawLang;

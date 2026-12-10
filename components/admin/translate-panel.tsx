@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Languages, Loader2 } from "lucide-react";
 import { translateMissing, type TranslateSummary } from "@/lib/admin/translate";
 import { Button, useToast } from "@/components/admin/ui";
+import { Collapse } from "@/components/motion/presence";
 
 /**
  * Terjemahan konten website (proyek, artikel, sertifikasi, kegiatan, profil) ke Inggris & Jepang.
@@ -39,14 +40,16 @@ export function TranslatePanel() {
           <p className="text-sm font-medium">Terjemahan website (English & 日本語)</p>
           <p className="text-xs text-ad-muted">
             Konten diterjemahkan otomatis oleh Gemini setiap kali disimpan. Pakai tombol ini untuk konten lama yang belum
-            punya terjemahan. Versi bahasa ada di /en dan /ja.
+            punya terjemahan. Website tampil dalam bahasa Inggris di /, Indonesia di /id, dan Jepang di /ja.
           </p>
-          {result && (
-            <p className="mt-2 text-xs text-ad-ink">
+          <Collapse open={!!result} className="pt-2">
+            {result && (
+            <p className="text-xs text-ad-ink">
               Diterjemahkan: {result.summary.translated} · Sudah sesuai: {result.summary.unchanged} · Gagal: {result.summary.failed}
               {result.remaining > 0 && ` · Belum sempat: ${result.remaining} (klik lagi untuk melanjutkan)`}
             </p>
-          )}
+            )}
+          </Collapse>
         </div>
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">

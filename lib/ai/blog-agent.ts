@@ -5,6 +5,7 @@ import { z } from "zod";
 import { invokeStructuredWithFallback } from "@/lib/ai/langchain-llm";
 import { getPortfolioVectorStore } from "@/lib/ai/rag";
 import { blocksToText, readTimeOf, slugify } from "@/lib/admin/content";
+import { translateRow } from "@/lib/ai/translate-content";
 import type { PostBlock } from "@/lib/posts";
 
 /**
@@ -348,6 +349,9 @@ export async function runBlogAgent(db: SupabaseClient, options: { force?: boolea
 
     if (idea) await db.from("blog_ideas").update({ status: "Dipakai", post_id: inserted.id }).eq("id", idea.id);
 
+    // Terjemahan Inggris & Jepang langsung dibuat, supaya artikel siap tampil di /en dan /ja
+    await translateRow(db, "posts", inserted.id).catch((e) => console.error("[blog-agent] Terjemahan gagal:", e));
+
     await db
       .from("blog_agent_settings")
       .update({ last_run_at: new Date().toISOString(), last_status: `Draft dibuat: ${article.title}`, last_error: null, running_since: null })
@@ -464,6 +468,9 @@ export async function reviseBlogPost(
     })
     .eq("id", postId);
   if (updateError) return { ok: false, error: updateError.message };
+
+  // Isi berubah: perbarui terjemahan (translateRow hanya menerjemahkan ulang kalau teks sumbernya berubah)
+  await translateRow(db, "posts", postId).catch((e) => console.error("[blog-agent] Terjemahan gagal:", e));
 
   return { ok: true, issues, notes };
 }

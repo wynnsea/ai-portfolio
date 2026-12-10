@@ -9,7 +9,7 @@ import type { JobMatchResult } from "@/lib/ai/types";
 import { SAMPLE_JOBS } from "@/lib/ai/samples";
 import { Reveal } from "@/components/motion/reveal";
 import { SampleJobPicker } from "@/components/ai/sample-job-picker";
-import { AiBadge, Typewriter } from "@/components/ai/typewriter";
+import { Typewriter } from "@/components/ai/typewriter";
 import { JobMatchHeader } from "@/components/section-headers";
 import { Wave } from "@/components/wave";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -89,38 +89,22 @@ function UnsureRing({ label }: { label: string }) {
 }
 
 /** Pratinjau samar bentuk hasil, tampil sebelum ada analisis. */
+/** Tampilan sebelum ada analisis: cukup ikon + ajakan, tanpa kerangka (skeleton) hasil. */
 function IdlePreview({ t }: { t: JmText }) {
   return (
-    <motion.div key="idle" exit={{ opacity: 0 }} className="relative flex h-full min-h-105 flex-col">
-      <div aria-hidden className="pointer-events-none select-none space-y-6 opacity-[0.18] blur-[1px]">
-        <div className="flex items-center gap-6">
-          <div className="size-36 shrink-0 rounded-full border-[7px] border-white" />
-          <div className="flex-1 space-y-3">
-            <div className="h-3 w-24 rounded-full bg-white" />
-            <div className="h-4 w-full rounded-full bg-white" />
-            <div className="h-4 w-4/5 rounded-full bg-white" />
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {[20, 28, 16, 24, 18].map((w, i) => (
-            <div key={i} className="h-7 rounded-full bg-white" style={{ width: `${w * 4}px` }} />
-          ))}
-        </div>
-        <div className="space-y-2">
-          <div className="h-14 rounded-xl bg-white" />
-          <div className="h-14 rounded-xl bg-white" />
-        </div>
-      </div>
-      <div className="absolute inset-0 grid place-items-center p-6 text-center">
-        <div className="max-w-xs">
-          <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
-            <Sparkles className="size-5 text-accent" />
-          </span>
-          <p className="mt-4 text-lg font-light">{t.idleTitle}</p>
-          <p className="mt-2 text-sm leading-relaxed text-white/55">
-            {t.idleBody}
-          </p>
-        </div>
+    <motion.div
+      key="idle"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="grid h-full min-h-105 place-items-center p-6 text-center"
+    >
+      <div className="max-w-xs">
+        <span className="mx-auto grid size-12 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+          <Sparkles className="size-5 text-accent" />
+        </span>
+        <p className="mt-4 text-lg font-light">{t.idleTitle}</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/55">{t.idleBody}</p>
       </div>
     </motion.div>
   );
@@ -189,8 +173,8 @@ export function JobMatchSection() {
   }
 
   return (
-    <section id="job-match" className="relative overflow-hidden bg-white py-28 md:py-40">
-      <Wave from="tertiary" />
+    <section id="job-match" className="relative overflow-hidden bg-tertiary py-28 md:py-40">
+      <Wave from="white" />
       {/* Kanji 適合 ("cocok") di latar */}
       <span
         aria-hidden
@@ -202,7 +186,6 @@ export function JobMatchSection() {
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <JobMatchHeader
           label={t.label}
-          badge={<AiBadge label="SEA AI" />}
           left={t.left}
           right={t.right}
           description={t.description}

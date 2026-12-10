@@ -9,6 +9,7 @@ import { getSettings, updatePassword, updateSettings, uploadFile, type SiteSetti
 import { isSupabaseConfigured, supabaseHost } from "@/lib/supabase/client";
 import { Button, Card, Field, Input, PageHeader, Textarea, Toggle, useToast } from "@/components/admin/ui";
 import { TranslatePanel } from "@/components/admin/translate-panel";
+import { Collapse, Swap } from "@/components/motion/presence";
 
 const tabs = [
   { id: "profil", label: "Profil", icon: User },
@@ -263,7 +264,8 @@ export function Settings() {
         ))}
       </div>
 
-      <motion.div key={tab} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3 }}>
+      {/* Isi tab berganti dengan fade silang (keluar lalu masuk) */}
+      <Swap id={tab}>
         {tab === "profil" && (loading ? <SettingsProfileSkeleton /> : (
           <Card className="p-4 sm:p-6">
             <form onSubmit={saveProfile} className="space-y-8">
@@ -427,7 +429,7 @@ export function Settings() {
                 </div>
                 <Toggle checked={available} onChange={setAvailable} label="Open to work" />
               </div>
-              {available && (
+              <Collapse open={available}>
                 <div className="mt-4 grid gap-3 border-t border-ad-line/50 pt-4 sm:grid-cols-2">
                   <Field label="Label Status">
                     <Input value={availabilityLabel} onChange={(e) => setAvailabilityLabel(e.target.value)} placeholder="mis. Siap bekerja" />
@@ -436,7 +438,7 @@ export function Settings() {
                     <Input value={availabilityDetail} onChange={(e) => setAvailabilityDetail(e.target.value)} placeholder="mis. Full-time & freelance" />
                   </Field>
                 </div>
-              )}
+              </Collapse>
             </div>
 
             <Row title="Chatbot SEA AI" desc="Tampilkan floating button chatbot di sudut kanan bawah website">
@@ -492,7 +494,7 @@ export function Settings() {
             </Row>
           </Card>
         )}
-      </motion.div>
+      </Swap>
     </div>
   );
 }

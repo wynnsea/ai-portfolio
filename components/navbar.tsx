@@ -184,6 +184,8 @@ export function Navbar() {
         </div>
 
         <div className="flex shrink-0 items-center gap-2 md:gap-5">
+          {/* Cari & pilih bahasa: tinggi, padding, border, dan huruf sama supaya sejajar */}
+          <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => {
@@ -191,15 +193,19 @@ export function Navbar() {
               window.dispatchEvent(new Event("search:open"));
             }}
             aria-label={t.nav.searchAria}
-            className="flex size-10 items-center justify-center gap-2 rounded-full border border-line text-xs text-secondary transition-colors hover:border-primary hover:text-primary md:size-auto md:px-3 md:py-1.5 lg:size-10 lg:px-0 lg:py-0 xl:size-auto xl:px-3 xl:py-1.5"
+            className="flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-line font-sans text-xs text-primary transition-colors hover:border-primary md:w-auto md:px-4 lg:w-10 lg:px-0 xl:w-auto xl:px-4"
           >
-            <span aria-hidden className="text-sm leading-none">⌕</span>
+            <svg aria-hidden viewBox="0 0 24 24" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
             <span className="hidden md:inline lg:hidden xl:inline">{t.nav.search}</span>
-            <kbd className="hidden rounded bg-tertiary px-1.5 py-0.5 text-[10px] xl:inline">⌘K</kbd>
+            <kbd className="hidden rounded bg-tertiary px-1.5 py-0.5 text-[10px] text-secondary xl:inline">⌘K</kbd>
           </button>
           {/* Pemilih bahasa: dropdown "ID ▾" */}
           <div className="hidden lg:block">
             <LanguageSwitcher hash={current} />
+          </div>
           </div>
           <Link
             href={href("/#contact")}

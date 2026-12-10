@@ -1,5 +1,7 @@
 "use client";
 
+import { Collapse, useLastValue } from "@/components/motion/presence";
+
 import { useState } from "react";
 import { motion } from "motion/react";
 import { AiBadge, ThinkingDots } from "@/components/ai/typewriter";
@@ -10,6 +12,7 @@ export function TldrBox({ slug }: { slug: string }) {
   const [points, setPoints] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const shownError = useLastValue(error);
   const { lang, t: dict } = useI18n();
   const t = dict.tldr;
 
@@ -42,8 +45,9 @@ export function TldrBox({ slug }: { slug: string }) {
         <AiBadge className="text-secondary" />
       </div>
 
-      {!points && (
-        <div className="mt-4 flex flex-wrap items-center gap-4">
+      {/* Tiap bagian muncul/hilang dengan animasi tinggi + fade */}
+      <Collapse open={!points} className="pt-4">
+        <div className="flex flex-wrap items-center gap-4">
           <p className="text-sm text-secondary">{t.prompt}</p>
           <button
             type="button"
@@ -54,12 +58,14 @@ export function TldrBox({ slug }: { slug: string }) {
             {loading ? <ThinkingDots label={t.loading} /> : t.button}
           </button>
         </div>
-      )}
+      </Collapse>
 
-      {error && !loading && !points && <p className="mt-4 text-sm text-secondary">{error}</p>}
+      <Collapse open={!!error && !loading && !points} className="pt-4">
+        <p className="text-sm text-secondary">{shownError}</p>
+      </Collapse>
 
-      {loading && !points && (
-        <div className="mt-6 space-y-3 animate-pulse" aria-busy="true" aria-label={t.preparing}>
+      <Collapse open={loading && !points} className="pt-6">
+        <div className="space-y-3 animate-pulse" aria-busy="true" aria-label={t.preparing}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3">
               <span className="size-2 rounded-full bg-primary/40 shrink-0" />
@@ -70,11 +76,11 @@ export function TldrBox({ slug }: { slug: string }) {
             </div>
           ))}
         </div>
-      )}
+      </Collapse>
 
-      {points && (
-        <ul className="mt-4 space-y-3">
-          {points.map((p, i) => (
+      <Collapse open={!!points} className="pt-4">
+        <ul className="space-y-3">
+          {(points ?? []).map((p, i) => (
             <motion.li
               key={i}
               initial={{ opacity: 0, x: -8 }}
@@ -87,7 +93,7 @@ export function TldrBox({ slug }: { slug: string }) {
             </motion.li>
           ))}
         </ul>
-      )}
+      </Collapse>
     </div>
   );
 }

@@ -106,11 +106,6 @@ export function Hero({
     else document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const secondary = settings.features.chatbot
-    ? { label: t.askSea, onClick: () => window.dispatchEvent(new Event("sea:open")) }
-    : settings.cvUrl
-      ? { label: t.downloadCv, href: settings.cvUrl }
-      : { label: t.contactMe, href: "#contact" };
 
   useGSAP(
     () => {
@@ -257,7 +252,8 @@ export function Hero({
   }, [done]);
 
   return (
-    <section id="home" ref={rootRef} className="relative overflow-hidden bg-white">
+    <section id="home" ref={rootRef} className="relative flex h-svh min-h-[640px] flex-col overflow-hidden bg-white">
+      {/* Tepat satu layar: teks di atas, potret mengisi sisa tinggi supaya foto tidak terpotong */}
       {/* Cahaya lembut di belakang potret */}
       <div
         aria-hidden
@@ -269,14 +265,14 @@ export function Hero({
         aria-hidden
         viewBox="0 0 1440 900"
         preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-x-0 top-0 hidden h-[100svh] min-h-[760px] w-full text-primary/25 xl:block"
+        className="pointer-events-none absolute inset-0 hidden h-full w-full text-primary/25 xl:block"
       >
-        <path data-path d="M190 420 C 190 610, 360 700, 470 712" fill="none" stroke="currentColor" strokeWidth="1" />
-        <path data-path d="M1250 540 C 1250 690, 1100 740, 975 742" fill="none" stroke="currentColor" strokeWidth="1" />
+        <path data-path d="M190 420 C 190 580, 320 640, 462 650" fill="none" stroke="currentColor" strokeWidth="1" />
+        <path data-path d="M1250 540 C 1250 630, 1120 660, 1004 662" fill="none" stroke="currentColor" strokeWidth="1" />
       </svg>
 
       {/* Elemen samping (layar lebar, ≥1280px): kartu, lencana, dan catatan pojok */}
-      <div data-side-wrap className="pointer-events-none absolute inset-x-0 top-0 hidden h-[100svh] min-h-[760px] xl:block">
+      <div data-side-wrap className="pointer-events-none absolute inset-0 hidden xl:block">
         <div data-side className="absolute left-[4%] top-[25%]">
           <div data-float="1" className="pointer-events-auto w-56 -rotate-[5deg] rounded-3xl bg-white/95 p-5 shadow-[0_30px_60px_-30px_rgba(42,86,119,0.45)] ring-1 ring-line">
             <span className="grid size-9 place-items-center rounded-xl bg-primary font-jp text-base text-white">海</span>
@@ -354,7 +350,7 @@ export function Hero({
       </div>
 
       {/* Teks utama */}
-      <div data-copy className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-6 pt-28 text-center md:pt-36">
+      <div data-copy className="relative z-10 mx-auto flex max-w-5xl shrink-0 flex-col items-center px-6 pt-24 text-center md:pt-28">
         {settings.availability?.open && (
           <p
             data-fade
@@ -366,7 +362,7 @@ export function Hero({
           </p>
         )}
 
-        <h1 className={`${isJa ? "text-[clamp(2.4rem,6.2vw,5.4rem)] leading-[1.15] tracking-[0.02em]" : "text-[clamp(3.1rem,8.6vw,7.5rem)] leading-[0.95]"} text-primary`}>
+        <h1 className={`${isJa ? "text-[clamp(1.9rem,4.4vw,3.8rem)] leading-[1.15] tracking-[0.02em]" : "text-[clamp(2.5rem,5.4vw,4.9rem)] leading-[0.95]"} text-primary`}>
           <span className="block overflow-hidden pb-[0.08em]">
             <span data-line className="block">
               {t.line1}
@@ -379,67 +375,43 @@ export function Hero({
           </span>
         </h1>
 
-        <p data-fade className="mt-6 max-w-xl text-sm leading-relaxed text-secondary md:text-base">
+        <p data-fade className="mt-5 line-clamp-3 max-w-xl text-sm leading-relaxed text-secondary md:line-clamp-2 md:text-base">
           {fmt(t.hello, { name: firstName, role: settings.role })} {settings.description}
         </p>
 
-        <div data-fade className="mt-8 flex flex-wrap items-center justify-center gap-3 font-sans">
-          <a
-            href={href("/#projects")}
-            onClick={scrollTo("#projects")}
-            className="group inline-flex items-center gap-2.5 rounded-full bg-primary px-6 py-3 text-sm text-white transition-opacity hover:opacity-90"
-          >
-            {t.viewProjects}
-            <span aria-hidden className="transition-transform duration-500 ease-expo group-hover:translate-x-1">
-              →
-            </span>
-          </a>
-          {"onClick" in secondary ? (
-            <button
-              type="button"
-              onClick={secondary.onClick}
-              className="inline-flex items-center gap-2.5 rounded-full bg-white px-5 py-3 text-sm text-primary ring-1 ring-line transition-colors hover:bg-tertiary"
-            >
-              <span aria-hidden className="grid size-5 place-items-center rounded-full bg-primary font-jp text-[10px] text-white">
-                海
-              </span>
-              {secondary.label}
-            </button>
-          ) : (
-            <a
-              href={secondary.href}
-              {...(secondary.href.startsWith("#") ? { onClick: scrollTo(secondary.href) } : { download: true })}
-              className="inline-flex items-center gap-2.5 rounded-full bg-white px-5 py-3 text-sm text-primary ring-1 ring-line transition-colors hover:bg-tertiary"
-            >
-              {secondary.label}
-            </a>
-          )}
-        </div>
       </div>
 
-      {/* Potret + cincin kartu yang mengorbit kepala */}
-      <div data-stage className="relative mx-auto -mt-6 w-full max-w-[640px] md:-mt-16">
-        {/* Mask elips: kepala utuh, bahu memudar ke samping & bawah supaya tidak ada tepi lurus */}
-        <div
-          data-portrait
-          className="relative z-[2] mx-auto aspect-[1026/1414] w-[min(76vw,440px)] [mask-image:radial-gradient(ellipse_72%_88%_at_46%_36%,#000_72%,transparent_100%)]"
-        >
-          <Image
-            src={site.heroPhoto}
-            alt={fmt(t.photoAlt, { name: settings.name })}
-            fill
-            priority
-            sizes="(min-width: 768px) 440px, 76vw"
-            className="object-contain object-top"
-          />
-        </div>
-        {/* Titik pusat cincin di leher: kartu mengorbit seperti kalung, wajah tetap bersih */}
-        <div aria-hidden className="pointer-events-none absolute left-[52%] top-[57%]">
-          {ring.map((item, i) => (
-            <div key={i} data-orbit className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
-              <RingCard item={item} />
-            </div>
-          ))}
+      {/* Potret + cincin kartu yang mengorbit leher.
+          Stage = container query: lebar potret = min(lebar stage, tinggi stage × rasio foto), jadi kotak potret
+          selalu pas dengan rasio foto (tidak ada ruang kosong) dan foto tidak pernah terpotong di bawah layar. */}
+      <div
+        data-stage
+        className="relative mx-auto mt-2 flex min-h-0 w-full max-w-[720px] flex-1 items-end justify-center [container-type:size] md:-mt-4"
+      >
+        {/* HP: boleh sedikit melebihi layar (tepi samping sudah memudar) supaya potret mengisi tinggi yang tersedia */}
+        <div className="relative aspect-[1026/1414] w-[min(112%,72.56cqh)] shrink-0 md:w-[min(100%,72.56cqh)]">
+          {/* Mask elips: kepala utuh, bahu memudar ke samping & bawah supaya tidak ada tepi lurus */}
+          <div
+            data-portrait
+            className="absolute inset-0 z-[2] [mask-image:radial-gradient(ellipse_72%_88%_at_46%_36%,#000_72%,transparent_100%)]"
+          >
+            <Image
+              src={site.heroPhoto}
+              alt={fmt(t.photoAlt, { name: settings.name })}
+              fill
+              priority
+              sizes="(min-width: 768px) 560px, 100vw"
+              className="object-cover object-bottom"
+            />
+          </div>
+          {/* Titik pusat cincin di leher: kartu mengorbit seperti kalung, wajah tetap bersih */}
+          <div aria-hidden className="pointer-events-none absolute left-[52%] top-[57%]">
+            {ring.map((item, i) => (
+              <div key={i} data-orbit className="absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2">
+                <RingCard item={item} />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </section>
