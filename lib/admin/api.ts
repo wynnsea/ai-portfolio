@@ -558,7 +558,11 @@ export async function uploadFile(file: File, folder: string): Promise<{ url: str
   const path = `${folder}/${crypto.randomUUID()}-${safeName}`;
   const storage = db().storage.from("media");
 
-  const { error } = await storage.upload(path, file, { contentType: file.type, upsert: false });
+  const { error } = await storage.upload(path, file, {
+    contentType: file.type,
+    cacheControl: "31536000", // Aman 1 tahun karena tiap file memakai UUID unik
+    upsert: false,
+  });
   if (error) throw new ApiError(`Gagal mengunggah file: ${error.message}`, 400);
 
   return { url: storage.getPublicUrl(path).data.publicUrl, path };

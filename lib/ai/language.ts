@@ -26,26 +26,29 @@ BAHASA JAWABAN (PALING PENTING, MENGALAHKAN SEMUA ATURAN GAYA BAHASA DI ATAS):
 }
 
 /** Pesan error API yang dibaca pengunjung */
-export const aiMessages: Record<Locale, { jdTooShort: string; notAJob: string; notFound: string; invalid: string; empty: string }> = {
+export const aiMessages: Record<Locale, { jdTooShort: string; notAJob: string; notFound: string; invalid: string; empty: string; busy: string }> = {
   id: {
-    jdTooShort: "Deskripsi lowongan terlalu pendek",
-    notAJob: "Teks ini kayaknya bukan lowongan kerja. Coba tempel deskripsi lowongan ya.",
-    notFound: "Konten tidak ditemukan",
-    invalid: "Permintaan tidak valid",
-    empty: "Pesan kosong",
+    jdTooShort: "Deskripsi lowongan terlalu pendek.",
+    notAJob: "Teks ini sepertinya bukan lowongan kerja. Coba tempel deskripsi lowongannya.",
+    notFound: "Konten tidak ditemukan.",
+    invalid: "Permintaan tidak valid.",
+    empty: "Pesannya masih kosong.",
+    busy: "SEA AI sedang menerima banyak permintaan. Silakan coba beberapa saat lagi.",
   },
   en: {
-    jdTooShort: "The job description is too short",
+    jdTooShort: "The job description is too short.",
     notAJob: "This doesn't look like a job posting. Try pasting a job description.",
-    notFound: "Content not found",
-    invalid: "Invalid request",
-    empty: "Empty message",
+    notFound: "Content not found.",
+    invalid: "Invalid request.",
+    empty: "The message is empty.",
+    busy: "SEA AI is getting a lot of requests right now. Please try again in a moment.",
   },
   ja: {
-    jdTooShort: "募集要項が短すぎます",
+    jdTooShort: "募集要項が短すぎます。",
     notAJob: "求人情報ではないようです。募集要項を貼り付けてください。",
-    notFound: "コンテンツが見つかりません",
-    invalid: "リクエストが正しくありません",
-    empty: "メッセージが空です",
+    notFound: "コンテンツが見つかりません。",
+    invalid: "リクエストが正しくありません。",
+    empty: "メッセージが空です。",
+    busy: "SEA AIへのリクエストが集中しています。少し待ってからもう一度お試しください。",
   },
 };

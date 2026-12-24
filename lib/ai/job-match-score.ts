@@ -1,4 +1,4 @@
-import { skillProfile, type SkillLevel } from "@/lib/ai/skill-profile";
+import { skillLabel, skillProfile, type SkillLevel } from "@/lib/ai/skill-profile";
 import type { Extraction } from "@/lib/ai/job-match";
 import { JobMatchResult } from "./types";
 import type { Project } from "../projects";
@@ -22,7 +22,7 @@ export type ScoreResult = {
   missing: string[];
 };
 
-export function scoreJob(ex: Extraction): ScoreResult {
+export function scoreJob(ex: Extraction, lang: Locale = "id"): ScoreResult {
   // (0) Syarat di luar bidang Wayan tidak dinilai dan tidak masuk daftar gap.
   //     Syarat yang cocok ke skill di profil selalu dianggap relevan.
   const relevan = ex.requirements.filter((r) => r.relevan || r.skillId !== "lainnya");
@@ -55,8 +55,9 @@ export function scoreJob(ex: Extraction): ScoreResult {
     total += BOBOT[req.importance];
     didapat += BOBOT[req.importance] * NILAI[skill.level];
 
-    if (skill.level === "belum") missing.push(skill.label);
-    else matched.push({ label: skill.label, level: skill.level, evidence: skill.evidence });
+    const label = skillLabel(skill, lang);
+    if (skill.level === "belum") missing.push(label);
+    else matched.push({ label, level: skill.level, evidence: skill.evidence });
   }
 
   for (const req of lainnya) {
@@ -73,11 +74,11 @@ export function scoreJob(ex: Extraction): ScoreResult {
 
   if (ex.seniority === "senior" || ex.seniority === "lead" || tahun >= 5) {
     score *= 0.6;
-    seniorityNote = "Posisi ini kayaknya terlalu senior buat level Wayan sekarang.";
+    seniorityNote = "Posisi ini sepertinya terlalu senior untuk level Wayan saat ini.";
     seniorityGap = "far";
   } else if (ex.seniority === "mid" || tahun >= 3) {
     score *= 0.85;
-    seniorityNote = "Posisi ini minta pengalaman sedikit di atas level Wayan sekarang.";
+    seniorityNote = "Posisi ini meminta pengalaman sedikit di atas level Wayan saat ini.";
     seniorityGap = "slight";
   }
 
@@ -92,8 +93,8 @@ export function scoreJob(ex: Extraction): ScoreResult {
   };
 }
 
-/** Kalimat hasil Job Match per bahasa. {pos} = nama posisi, {name} = pemilik portfolio. */
-const TEXT: Record<Locale, {
+/** Kalimat hasil Job Match per bahasa. {pos} = nama posisi, {name} = pemilik portfolio. Dipakai juga oleh analisis cadangan (mock.ts). */
+export const JOB_TEXT: Record<Locale, {
   evidence: string;
   verdict: [string, string, string];
   gap: (list: string, more: boolean) => string;
@@ -106,14 +107,14 @@ const TEXT: Record<Locale, {
 }> = {
   id: {
     evidence: "Bukti",
-    verdict: ["Cocok banget", "Cukup cocok", "Ada beberapa gap"],
-    gap: (list, more) => ` Yang masih perlu dikejar: ${list}${more ? ", dan lainnya" : ""}.`,
+    verdict: ["Sangat cocok", "Cukup cocok", "Masih ada beberapa kekurangan"],
+    gap: (list, more) => ` Yang masih perlu dikembangkan: ${list}${more ? ", dan lainnya" : ""}.`,
     thisRole: "ini",
-    outOfField: "Posisi {pos} kayaknya di luar bidang {name} (AI dan pengembangan perangkat lunak), jadi gak dinilai pakai skor.",
-    lowConfidence: "Syarat yang kebaca dari lowongan ini terlalu sedikit buat dinilai akurat. Coba tempel deskripsi lowongan yang lebih lengkap ya.",
-    judged: "{verdict} buat posisi {pos}. {name} memenuhi {matched} dari {total} syarat yang kebaca.",
-    seniorityFar: "Posisi ini kayaknya terlalu senior buat level {name} sekarang.",
-    senioritySlight: "Posisi ini minta pengalaman sedikit di atas level {name} sekarang.",
+    outOfField: "Posisi {pos} sepertinya di luar bidang {name} (AI dan pengembangan perangkat lunak), jadi tidak diberi skor.",
+    lowConfidence: "Syarat yang terbaca dari lowongan ini terlalu sedikit untuk dinilai dengan akurat. Coba tempel deskripsi lowongan yang lebih lengkap.",
+    judged: "{verdict} untuk posisi {pos}. {name} memenuhi {matched} dari {total} syarat yang terbaca.",
+    seniorityFar: "Posisi ini sepertinya terlalu senior untuk level {name} saat ini.",
+    senioritySlight: "Posisi ini meminta pengalaman sedikit di atas level {name} saat ini.",
   },
   en: {
     evidence: "Evidence",
@@ -129,7 +130,7 @@ const TEXT: Record<Locale, {
   ja: {
     evidence: "根拠",
     verdict: ["とても合っています", "おおむね合っています", "いくつかギャップがあります"],
-    gap: (list, more) => ` これから伸ばすスキル：${list}${more ? " など" : ""}。`,
+    gap: (list, more) => `これから伸ばすスキル：${list}${more ? " など" : ""}。`,
     thisRole: "このポジション",
     outOfField: "{pos}は{name}の専門分野（AIとソフトウェア開発）の外にあるため、スコアはつけていません。",
     lowConfidence: "この求人から読み取れた要件が少なく、正確に評価できません。より詳しい募集要項を貼り付けてください。",
@@ -149,7 +150,7 @@ export function buildJobMatchResult(
   name: string = site.name,
   lang: Locale = "id",
 ): JobMatchResult {
-  const tx = TEXT[lang];
+  const tx = JOB_TEXT[lang];
   // Kumpulkan project bukti dari semua skill yang cocok, tanpa duplikat
   const slugs = [...new Set(s.matched.flatMap((m) => m.evidence))];
 

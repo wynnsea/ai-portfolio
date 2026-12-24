@@ -2,7 +2,6 @@ import type { Activity } from "@/lib/activities";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import { ActivityRows } from "@/components/activities/activity-rows";
-import { Wave } from "@/components/wave";
 import { ActivitiesHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 import Link from "next/link";
@@ -11,8 +10,7 @@ import { fmtCount, getDictionary, localePath, type Locale } from "@/lib/i18n";
 export function ActivitiesSection({ activities, lang = "id" }: { activities: Activity[]; lang?: Locale }) {
   const t = getDictionary(lang).activities;
   return (
-    <section id="activities" className="relative overflow-hidden bg-white py-28 md:py-40">
-      <Wave from="tertiary" />
+    <section id="activities" className="sea-ink relative overflow-hidden py-28 md:py-40">
       {/* Kanji 活動 ("kegiatan") di latar belakang */}
       <Parallax
         offset={220}

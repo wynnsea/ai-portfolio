@@ -202,15 +202,16 @@ async function extractJobNode(state: JobMatchState): Promise<Partial<JobMatchSta
 async function scoreJobNode(state: JobMatchState): Promise<Partial<JobMatchState>> {
   if (!state.extraction) {
     return {
-      baseResult: mockJobMatch(state.jd, state.projects, state.ownerName),
+      baseResult: mockJobMatch(state.jd, state.projects, state.ownerName, state.language ?? "id"),
     };
   }
   if (state.notAJobError) {
     return {};
   }
 
-  const s = scoreJob(state.extraction.data);
-  const baseResult = buildJobMatchResult(state.extraction.data, s, state.projects, state.ownerName, state.language ?? "id");
+  const lang = state.language ?? "id";
+  const s = scoreJob(state.extraction.data, lang);
+  const baseResult = buildJobMatchResult(state.extraction.data, s, state.projects, state.ownerName, lang);
   return { scoreResult: s, baseResult };
 }
 
@@ -244,7 +245,7 @@ export async function runJobMatchGraph(params: {
   }
 
   return {
-    result: finalState.baseResult ?? mockJobMatch(params.jd, params.projects, params.ownerName),
+    result: finalState.baseResult ?? mockJobMatch(params.jd, params.projects, params.ownerName, params.lang),
     model: finalState.extraction?.model,
   };
 }

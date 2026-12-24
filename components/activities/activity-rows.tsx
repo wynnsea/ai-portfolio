@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef } from "react";
-import { motion, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { motion, useScroll, useTransform, type MotionValue } from "motion/react";
 import type { Activity } from "@/lib/activities";
+import { useReduced } from "@/components/motion/use-reduced";
 import { ActivityCard } from "@/components/activities/activity-card";
 
 // Minimal kartu per baris supaya baris tetap penuh walau digeser (kegiatan diulang kalau sedikit)
@@ -27,7 +28,7 @@ function Row({ items, x, reduced, tilt }: { items: Item[]; x: MotionValue<string
     <div className={`-mx-[6vw] ${tilt}`}>
       {/* Tanpa gerak (prefers-reduced-motion): baris bisa digeser manual */}
       <div className={`py-4 ${reduced ? "overflow-x-auto" : "overflow-hidden"}`}>
-        <motion.div style={reduced ? undefined : { x }} className="flex w-max gap-5 px-6 md:gap-8">
+        <motion.div style={reduced ? undefined : { x }} className={`flex w-max gap-5 px-6 md:gap-8 ${reduced ? "" : "will-change-transform"}`}>
           {items.map((it, i) => (
             <ActivityCard
               key={`${it.activity.title}-${i}`}
@@ -49,7 +50,7 @@ function Row({ items, x, reduced, tilt }: { items: Item[]; x: MotionValue<string
  */
 export function ActivityRows({ activities }: { activities: Activity[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion() ?? false;
+  const reduced = useReduced();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const topX = useTransform(scrollYProgress, [0, 1], [`-${SHIFT}%`, "0%"]);
   const bottomX = useTransform(scrollYProgress, [0, 1], ["0%", `-${SHIFT}%`]);

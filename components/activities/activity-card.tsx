@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { Activity } from "@/lib/activities";
 import { ProjectCover } from "@/components/projects/project-cover";
+import { Caustics, Ping } from "@/components/ocean/sea-fx";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
 
@@ -55,7 +56,7 @@ export function ActivityLightbox({
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
       onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-primary/70 p-4 backdrop-blur-sm md:p-10"
+      className="sea-ink fixed inset-0 z-[95] flex items-center justify-center bg-abyss/75 p-4 backdrop-blur-sm md:p-10"
     >
       <motion.figure
         role="dialog"
@@ -65,13 +66,14 @@ export function ActivityLightbox({
         exit={{ opacity: 0, y: 24, scale: 0.97 }}
         transition={{ duration: 0.45, ease }}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-[0_40px_100px_-20px_rgba(42,86,119,0.6)]"
+        className="sea-panel flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-[2rem]"
       >
-        <div className="relative aspect-[16/10] max-h-[62svh] w-full overflow-hidden bg-tertiary">
+        <div className="relative aspect-[16/10] max-h-[62svh] w-full overflow-hidden bg-abyss/60">
+          <Ping />
           {photos.length ? (
             <AnimatePresence mode="wait">
               <motion.div key={slide} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }} className="absolute inset-0">
-                <Image src={photos[slide]} alt={fmt(t.photoAlt, { title: activity.title, n: slide + 1 })} fill sizes="(min-width: 1024px) 900px, 95vw" unoptimized className="object-contain" />
+                <Image src={photos[slide]} alt={fmt(t.photoAlt, { title: activity.title, n: slide + 1 })} fill sizes="(min-width: 1024px) 900px, 95vw" unoptimized={!photos[slide].startsWith("/")} className="object-contain" />
               </motion.div>
             </AnimatePresence>
           ) : (
@@ -80,10 +82,10 @@ export function ActivityLightbox({
 
           {photos.length > 1 && (
             <>
-              <button type="button" onClick={() => go(-1)} aria-label={t.prevPhoto} className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
+              <button type="button" onClick={() => go(-1)} aria-label={t.prevPhoto} className="absolute left-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-abyss/80 text-foam ring-1 ring-foam/20 transition-colors hover:bg-foam hover:text-abyss">
                 ←
               </button>
-              <button type="button" onClick={() => go(1)} aria-label={t.nextPhoto} className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-primary shadow">
+              <button type="button" onClick={() => go(1)} aria-label={t.nextPhoto} className="absolute right-3 top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-abyss/80 text-foam ring-1 ring-foam/20 transition-colors hover:bg-foam hover:text-abyss">
                 →
               </button>
               <div className="absolute inset-x-0 bottom-3 flex justify-center gap-1.5">
@@ -93,7 +95,7 @@ export function ActivityLightbox({
                     type="button"
                     onClick={() => setSlide(i)}
                     aria-label={fmt(t.photo, { n: i + 1 })}
-                    className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-white" : "w-1.5 bg-white/60"}`}
+                    className={`h-1.5 rounded-full transition-all ${i === slide ? "w-6 bg-foam" : "w-1.5 bg-foam/50"}`}
                   />
                 ))}
               </div>
@@ -149,31 +151,37 @@ export function ActivityCard({
         aria-label={fmt(t.activities.viewAria, { title: activity.title })}
         className={`group block w-full text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${tilt}`}
       >
-        <div className="relative aspect-[3/2] overflow-hidden shadow-[0_24px_50px_-28px_rgba(42,86,119,0.45)]">
+        <div className="sea-float" style={{ animationDelay: `${-(index * 1.9) % 7}s`, animationDuration: `${6 + (index % 3)}s` }}>
+        <div className="sea-glass rounded-[2.25rem] p-2">
+        <div className="relative aspect-[3/2] overflow-hidden rounded-[1.85rem]">
           {cover ? (
-            // Foto kegiatan: hitam-putih, berwarna saat di-hover (senada dengan foto hero)
+            // Foto kegiatan: rona air (redup kebiruan), jernih saat di-hover seperti diangkat ke permukaan
             <Image
               src={cover}
               alt=""
               fill
-              sizes="(min-width: 1024px) 26rem, 60vw"
+              sizes="(min-width: 1024px) 32rem, 70vw"
               unoptimized={!cover.startsWith("/")}
               style={activity.focus ? { objectPosition: activity.focus } : undefined}
-              className="object-cover grayscale transition-[filter,scale] duration-[1200ms] ease-expo group-hover:scale-[1.05] group-hover:grayscale-0"
+              className="object-cover saturate-[0.55] transition-[filter,scale] duration-[1200ms] ease-expo group-hover:scale-[1.07] group-hover:saturate-100"
             />
           ) : (
             <div className="h-full transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.06]">
               <ProjectCover project={activity} index={index} className="h-full" sizes="(min-width: 1024px) 26rem, 60vw" />
             </div>
           )}
+          <span aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-t from-deep/75 via-lagoon/15 to-transparent transition-opacity duration-700 group-hover:opacity-0" />
+          <Caustics className="opacity-20 transition-opacity duration-700 group-hover:opacity-50" />
           {photoCount > 1 && (
             <span className="absolute bottom-3 right-3 rounded-full bg-primary/80 px-2.5 py-1 text-[10px] text-white">{fmt(t.activities.photos, { n: photoCount })}</span>
           )}
         </div>
-        <p className="mt-4 truncate text-xs text-secondary">
+        </div>
+        </div>
+        <p className="mt-4 truncate px-3 text-xs text-secondary">
           <span className="font-medium text-primary">{activity.role}</span> · {[activity.organizer, activity.year].filter(Boolean).join(" · ")}
         </p>
-        <h3 className="mt-1 truncate text-lg font-light leading-snug tracking-tight md:text-xl">{activity.title}</h3>
+        <h3 className="mt-1 truncate px-3 text-lg font-light leading-snug tracking-tight md:text-xl">{activity.title}</h3>
       </Link>
     </div>
   );

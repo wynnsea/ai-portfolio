@@ -5,6 +5,7 @@ import { Collapse, Swap } from "@/components/motion/presence";
 import { useState } from "react";
 import type { ExplainLevel } from "@/lib/ai/types";
 import { AiBadge, ThinkingDots, Typewriter } from "@/components/ai/typewriter";
+import { Caustics } from "@/components/ocean/sea-fx";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
 
@@ -49,9 +50,11 @@ export function ProjectExplainer({ slug }: { slug: string }) {
   const text = active ? texts[active] : undefined;
 
   return (
-    <div className="rounded-2xl border border-line bg-tertiary p-6 md:p-8">
+    <div className="sea-glass relative overflow-hidden rounded-[2rem] p-6 md:rounded-[2.5rem] md:p-9">
+      <Caustics className="opacity-15" />
+      <div className="relative">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm font-medium">{t.prompt}</p>
+        <p className="text-base font-medium md:text-lg">{t.prompt}</p>
         <AiBadge className="text-secondary" />
       </div>
       <div role="tablist" aria-label={t.tablist} className="mt-5 flex flex-wrap gap-2">
@@ -93,6 +96,7 @@ export function ProjectExplainer({ slug }: { slug: string }) {
           </Swap>
         </div>
       </Collapse>
+      </div>
     </div>
   );
 }

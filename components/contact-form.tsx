@@ -15,6 +15,15 @@ import {
 const MAX_DAILY_MESSAGES = 2;
 const STORAGE_KEY = "wynnsea_contact_daily_limit_v1";
 
+/** Kode penolakan dari /api/contact → teks di kamus, supaya pesannya mengikuti bahasa pengunjung */
+const API_ERRORS = {
+  name: "errorName",
+  email: "errorEmail",
+  message: "errorMessage",
+  verify: "errorVerify",
+  server: "errorServer",
+} as const;
+
 function getTodayString(): string {
   const d = new Date();
   const year = d.getFullYear();
@@ -119,12 +128,16 @@ export function ContactForm() {
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.ok) {
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
         if (res.status === 429) {
           updateStoredCount(MAX_DAILY_MESSAGES);
+          setError(fmt(t.errorLimit, { max: MAX_DAILY_MESSAGES }));
+          return;
         }
-        throw new Error(data.message || t.errorSend);
+        const key = API_ERRORS[data?.code as keyof typeof API_ERRORS];
+        setError(key ? t[key] : t.errorSend);
+        return;
       }
 
       const nextCount = dailyCount + 1;
@@ -135,12 +148,9 @@ export function ContactForm() {
       setEmail("");
       setSubject("");
       setMessage("");
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : t.errorGeneric,
-      );
+    } catch {
+      // Jaringan putus: pesan bawaan browser ("Failed to fetch") tidak ditampilkan
+      setError(t.errorGeneric);
     } finally {
       // Token Turnstile hanya bisa dipakai sekali
       turnstileRef.current?.reset();
@@ -163,7 +173,7 @@ export function ContactForm() {
         <p className="mt-2 text-sm leading-relaxed text-white/70">
           {t.successBody}
         </p>
-        <p className="mt-3 text-xs text-white/50">
+        <p className="mt-3 text-xs text-white/65">
           {dailyCount >= MAX_DAILY_MESSAGES
             ? fmt(t.quotaUsed, { max: MAX_DAILY_MESSAGES })
             : fmt(t.quotaLeft, { n: remaining })}
@@ -194,7 +204,7 @@ export function ContactForm() {
         <p className="text-sm leading-relaxed text-white/75">
           {fmt(t.limitBody, { max: MAX_DAILY_MESSAGES })}
         </p>
-        <p className="text-sm leading-relaxed text-white/60">
+        <p className="text-sm leading-relaxed text-white/70">
           {t.limitBody2}
         </p>
         <div className="pt-2">
@@ -228,7 +238,7 @@ export function ContactForm() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t.namePlaceholder}
-            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/60 focus:bg-white/10"
           />
         </div>
         <div>
@@ -244,7 +254,7 @@ export function ContactForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="email@example.com"
-            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
+            className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/60 focus:bg-white/10"
           />
         </div>
       </div>
@@ -261,7 +271,7 @@ export function ContactForm() {
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
           placeholder={t.subjectPlaceholder}
-          className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
+          className="w-full rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/60 focus:bg-white/10"
         />
       </div>
 
@@ -278,7 +288,7 @@ export function ContactForm() {
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder={t.messagePlaceholder}
-          className="w-full resize-none rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-white/60 focus:bg-white/10"
+          className="w-full resize-none rounded-2xl border border-white/20 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-white/50 outline-none transition focus:border-white/60 focus:bg-white/10"
         />
       </div>
 
@@ -308,7 +318,7 @@ export function ContactForm() {
       </Collapse>
 
       <div className="flex flex-col items-start justify-between gap-3 pt-2 sm:flex-row sm:items-center">
-        <span className="text-xs text-white/50">
+        <span className="text-xs text-white/65">
           {fmt(t.quota, { n: remaining, max: MAX_DAILY_MESSAGES })}
         </span>
 

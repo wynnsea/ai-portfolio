@@ -26,7 +26,7 @@ export const certifications: Certification[] = [
     category: "Japanese",
     issuer: "Japan Foundation & JEES",
     year: "Des 2024",
-    note: "Japanese-Language Proficiency Test level N4",
+    note: "Ujian kemampuan bahasa Jepang, tingkat N4",
     cover: "/certifications/jlpt-n4.jpg",
   },
   {
@@ -61,7 +61,7 @@ export const certifications: Certification[] = [
     issuer: "iTEP International",
     year: "2025",
     score: "B1",
-    note: "Intermediate level (CEFR B1)",
+    note: "Tingkat menengah (CEFR B1)",
     cover: "/certifications/itep.jpg",
     // credentialUrl: "https://www.iteptest.com/certificate?c=...", // isi kode verifikasi dari sertifikat
   },

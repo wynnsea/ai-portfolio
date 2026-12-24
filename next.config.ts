@@ -41,10 +41,26 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2678400, // 31 hari untuk hasil optimasi /_next/image
     remotePatterns: supabaseUrl ? [new URL(`${supabaseUrl}/storage/v1/object/public/media/**`)] : [],
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const assetCacheHeaders = [
+      { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" },
+    ];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      ...(!isDev
+        ? [
+            // Hanya file gambar statis (bukan halaman HTML /activities atau /activities/[slug])
+            {
+              source: "/:folder(images|activities|certifications|brand)/:file(.+\\.(?:avif|webp|jpg|jpeg|png|gif|svg|ico))",
+              headers: assetCacheHeaders,
+            },
+          ]
+        : []),
+    ];
   },
   // Sembunyikan logo/indikator Next.js di pojok kiri bawah saat development
   devIndicators: false,

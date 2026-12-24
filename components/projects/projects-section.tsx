@@ -2,7 +2,6 @@ import type { Project } from "@/lib/projects";
 import { fmtCount, getDictionary, type Locale } from "@/lib/i18n";
 import { Parallax } from "@/components/motion/parallax";
 import { ProjectsPinned } from "@/components/projects/projects-pinned";
-import { Wave } from "@/components/wave";
 import { ProjectsHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 
@@ -17,8 +16,7 @@ export function ProjectsSection({ projects, lang = "id" }: { projects: Project[]
 
   return (
     /* overflow-x-clip (bukan overflow-hidden) supaya pin GSAP tetap jalan tanpa memicu scroll samping */
-    <section id="projects" className="relative overflow-x-clip bg-white pb-16 pt-28 md:pb-24 md:pt-40">
-      <Wave from="tertiary" />
+    <section id="projects" className="sea-ink relative overflow-x-clip pb-16 pt-28 md:pb-24 md:pt-40">
 
       {projects.length === 0 && (
         <Parallax

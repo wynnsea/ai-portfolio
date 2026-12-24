@@ -11,7 +11,6 @@
  */
 
 import { useRef, type CSSProperties } from "react";
-import Image from "next/image";
 import { gsap, ScrollTrigger, SplitText, useGSAP, EASE, MOTION_OK } from "@/lib/gsap";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -68,8 +67,19 @@ function splitReveal(
   });
 }
 
+/** Garis ombak selebar kontainer (digambar dengan drawSVG), pengganti garis lurus */
+const TIDE = "M0 8 Q 15 1 30 8" + Array.from({ length: 19 }, (_, i) => ` T ${60 + i * 30} 8`).join("");
+
+function TideLine({ className = "" }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 600 16" preserveAspectRatio="none" className={`block h-4 w-full text-accent/50 ${className}`}>
+      <path data-tide d={TIDE} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
 /* -------------------------------------------------------------------------- */
-/* 02 · Tentang Saya: judul editorial dengan foto kecil di tengah kalimat,      */
+/* 02 · Tentang Saya: judul editorial (kata pertama tegak, sisanya miring)      */
 /* ditemani daftar fakta singkat (peran, domisili, fokus, bahasa) di kanan       */
 /* -------------------------------------------------------------------------- */
 
@@ -77,37 +87,22 @@ export function AboutHeader({
   label,
   title,
   titleJp,
-  photo,
   facts,
 }: {
   label: string;
   title: string;
   titleJp: string;
-  /** Potret untuk "pil" foto di dalam judul */
-  photo: string;
   facts: { label: string; value: string }[];
 }) {
-  // Foto diselipkan setelah kata pertama; judul satu kata (mis. bahasa Jepang) → foto di akhir
   const [first, ...rest] = title.split(" ");
   const ref = useHeaderMotion((root) => {
     const q = gsap.utils.selector(root);
     const tl = gsap.timeline({ scrollTrigger: enter(root), defaults: { ease: EASE } });
-    tl.from(q("[data-rule]"), { scaleX: 0, duration: 1.4, ease: "power3.inOut" }, 0)
+    tl.from(q("[data-tide]"), { drawSVG: "0% 0%", duration: 1.8, ease: "power2.inOut" }, 0)
       .from(q("[data-word]"), { yPercent: 110, duration: 1.3, stagger: 0.12 }, 0.15)
-      .from(q("[data-pill]"), { width: 0, autoAlpha: 0, duration: 1.2, ease: "power4.inOut" }, 0.35)
       .from(q("[data-fact]"), { autoAlpha: 0, x: 24, duration: 1, stagger: 0.08 }, 0.5)
       .from(q("[data-jp]"), { autoAlpha: 0, duration: 1.2 }, 0.6);
   });
-
-  const pill = (
-    <span
-      data-pill
-      aria-hidden
-      className="relative mx-[0.12em] inline-block h-[0.78em] w-[1.55em] overflow-hidden rounded-full bg-accent/40 align-[-0.06em] ring-1 ring-line"
-    >
-      <Image src={photo} alt="" fill sizes="160px" className="object-cover object-[32%_40%] scale-[1.7]" />
-    </span>
-  );
 
   return (
     <div ref={ref} className="relative">
@@ -117,7 +112,7 @@ export function AboutHeader({
           {titleJp}
         </p>
       </div>
-      <div data-rule aria-hidden className="h-px origin-left bg-primary/40" />
+      <TideLine />
 
       <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-12 lg:items-end lg:gap-12">
         <h2 className={`${titleClass} lg:col-span-8`}>
@@ -126,17 +121,15 @@ export function AboutHeader({
               {first}
             </span>
           </span>
-          {rest.length > 0 ? (
+          {rest.length > 0 && (
             <>
-              {pill}
+              {" "}
               <span className="inline-block overflow-hidden pb-[0.1em] align-bottom">
                 <span data-word className="inline-block italic">
                   {rest.join(" ")}
                 </span>
               </span>
             </>
-          ) : (
-            pill
           )}
         </h2>
 
@@ -154,21 +147,9 @@ export function AboutHeader({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 03 · Proyek: gaya gambar kerja (technical drawing). Judul diberi garis ukur:  */
-/* lebarnya = jumlah proyek, tingginya = rentang tahun. Garis tumbuh dari label */
-/* di tengah ke kedua ujung, lalu tanda ujungnya muncul.                        */
+/* 03 · Proyek: "pindaian sonar". Cincin jarak menyebar dari belakang judul,    */
+/* jumlah proyek & rentang tahun tampil sebagai pembacaan alat di bawahnya.     */
 /* -------------------------------------------------------------------------- */
-
-/** Ujung garis ukur: tanda tegak lurus + coretan miring 45° seperti gambar teknik */
-function DimensionEnd({ vertical = false }: { vertical?: boolean }) {
-  return (
-    <span data-tick className={`relative shrink-0 bg-current ${vertical ? "h-px w-4" : "h-4 w-px"}`}>
-      <span
-        className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rotate-45 bg-current ${vertical ? "h-px w-2.5" : "h-2.5 w-px"}`}
-      />
-    </span>
-  );
-}
 
 export function ProjectsHeader({
   label,
@@ -182,7 +163,7 @@ export function ProjectsHeader({
   description: string;
   /** Jumlah proyek yang sudah diformat, mis. "5 projects" */
   countLabel: string;
-  /** Rentang tahun proyek, mis. "2024–2026". Kosong = garis ukur tegak tidak ditampilkan */
+  /** Rentang tahun proyek, mis. "2024–2026" */
   years?: string;
 }) {
   const ref = useHeaderMotion((root) => {
@@ -190,14 +171,13 @@ export function ProjectsHeader({
     splitReveal(q("h2")[0], "chars", (chars) =>
       gsap.from(chars, { yPercent: 105, duration: 1.2, ease: EASE, stagger: 0.035, scrollTrigger: enter(root) }),
     );
-    const tl = gsap.timeline({ scrollTrigger: enter(root) });
-    tl.from(q("[data-dim]"), { autoAlpha: 0, duration: 0.4 }, 0.3)
-      .from(q("[data-hline]"), { scaleX: 0, duration: 0.9, ease: "power3.inOut" }, 0.35)
-      .from(q("[data-vline]"), { scaleY: 0, duration: 0.9, ease: "power3.inOut" }, 0.5)
-      .from(q("[data-tick]"), { scale: 0, duration: 0.45, stagger: 0.05, ease: "back.out(2.5)" }, 1.05);
+    gsap
+      .timeline({ scrollTrigger: enter(root) })
+      .from(q("[data-ring]"), { scale: 0, autoAlpha: 0, duration: 1.6, ease: EASE, stagger: 0.12 }, 0.1)
+      .from(q("[data-read]"), { autoAlpha: 0, x: -16, duration: 0.8, ease: EASE, stagger: 0.12 }, 0.6);
     const count = q("[data-count]")[0];
     if (count) {
-      tl.from(count, { duration: 1, scrambleText: { text: count.textContent ?? "", chars: "0123456789", speed: 0.6 } }, 0.3);
+      gsap.from(count, { duration: 1.2, delay: 0.6, scrambleText: { text: count.textContent ?? "", chars: "0123456789", speed: 0.6 }, scrollTrigger: enter(root) });
     }
     splitReveal(q("[data-desc]")[0], "lines", (lines) =>
       gsap.from(lines, { yPercent: 100, duration: 1.1, delay: 0.55, ease: EASE, stagger: 0.08, scrollTrigger: enter(root) }),
@@ -209,44 +189,41 @@ export function ProjectsHeader({
       <p className={labelClass}>{label}</p>
 
       <div className="mt-10 grid gap-10 md:mt-14 lg:grid-cols-12 lg:items-end lg:gap-12">
-        <div className="lg:col-span-7">
-          {/* Ruang atas & kanan judul dipakai garis ukur */}
-          <div className="relative inline-block max-w-full pr-10 pt-10 md:pr-14 md:pt-12">
-            <div
-              aria-hidden
-              data-dim
-              className="absolute left-0 right-10 top-0 flex h-10 items-center gap-2 text-secondary md:right-14 md:h-12"
-            >
-              <DimensionEnd />
-              <span data-hline className="h-px flex-1 origin-right bg-current opacity-60" />
-              <span data-count className="shrink-0 px-1 font-sans text-[11px] tabular-nums tracking-[0.12em]">
+        <div className="relative lg:col-span-7">
+          {/* Cincin sonar berpusat di awal judul */}
+          <span aria-hidden className="pointer-events-none absolute left-[1em] top-[40%] text-accent">
+            {[14, 24, 34, 44].map((size, i) => (
+              <span
+                key={size}
+                data-ring
+                className="absolute rounded-full border border-current"
+                style={{ width: `${size}rem`, height: `${size}rem`, left: `${-size / 2}rem`, top: `${-size / 2}rem`, opacity: 0.22 - i * 0.045 }}
+              />
+            ))}
+          </span>
+
+          {/* Section utama, jadi judulnya paling besar */}
+          <h2 className={`${titleStyle} relative ${isCjk(title) ? "text-[clamp(2.75rem,7vw,6rem)]" : "text-[clamp(3.5rem,12vw,10rem)]"}`}>
+            {title}
+          </h2>
+
+          <p className="relative mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 font-sans text-xs tracking-[0.14em] text-secondary">
+            <span data-read className="inline-flex items-center gap-2">
+              <span aria-hidden className="relative flex size-2">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent/70 motion-reduce:animate-none" />
+                <span className="relative inline-flex size-2 rounded-full bg-accent" />
+              </span>
+              <span data-count className="tabular-nums">
                 {countLabel}
               </span>
-              <span data-hline className="h-px flex-1 origin-left bg-current opacity-60" />
-              <DimensionEnd />
-            </div>
-
-            {/* Section utama, jadi judulnya paling besar */}
-            <h2 className={`${titleStyle} ${isCjk(title) ? "text-[clamp(2.75rem,7vw,6rem)]" : "text-[clamp(3.5rem,12vw,10rem)]"}`}>
-              {title}
-            </h2>
-
+            </span>
             {years && (
-              <div
-                aria-hidden
-                data-dim
-                className="absolute bottom-0 right-0 top-10 flex w-10 flex-col items-center gap-2 text-secondary md:top-12 md:w-14"
-              >
-                <DimensionEnd vertical />
-                <span data-vline className="w-px flex-1 origin-bottom bg-current opacity-60" />
-                <span className="shrink-0 py-1 font-sans text-[11px] tabular-nums tracking-[0.12em] [writing-mode:vertical-rl]">
-                  {years}
-                </span>
-                <span data-vline className="w-px flex-1 origin-top bg-current opacity-60" />
-                <DimensionEnd vertical />
-              </div>
+              <span data-read className="inline-flex items-center gap-4">
+                <span aria-hidden className="h-px w-10 bg-accent/40" />
+                <span className="tabular-nums">{years}</span>
+              </span>
             )}
-          </div>
+          </p>
         </div>
 
         <p data-desc className="max-w-md text-sm leading-relaxed text-secondary lg:col-span-5 lg:pb-3">
@@ -351,7 +328,7 @@ export function CertificationsHeader({
             </textPath>
           </text>
         </svg>
-        <div className="absolute inset-[27%] grid place-items-center rounded-full bg-primary font-jp text-2xl text-white">証</div>
+        <div className="absolute inset-[24%] grid place-items-center pearl font-jp text-2xl text-abyss shadow-[0_0_40px_-6px_rgba(167,216,242,0.8)]">証</div>
       </div>
     </div>
   );
@@ -408,6 +385,7 @@ export function ActivitiesHeader({
     );
     const tl = gsap.timeline({ scrollTrigger: enter(root) });
     tl.from(q("[data-fade]"), { autoAlpha: 0, y: 16, duration: 1, ease: EASE, stagger: 0.1 }, 0.15)
+      .from(q("[data-tide]"), { drawSVG: "50% 50%", duration: 1.6, ease: "power2.inOut" }, 0.3)
       // Turus ditulis coretan demi coretan, seperti menghitung kegiatan satu per satu
       .from(q("[data-stroke]"), { drawSVG: "0% 0%", duration: 0.3, ease: "power2.inOut", stagger: 0.17 }, 0.5)
       .from(q("[data-count]"), { autoAlpha: 0, y: 8, duration: 0.8, ease: EASE }, ">-0.1");
@@ -433,6 +411,8 @@ export function ActivitiesHeader({
         )}
       </div>
 
+      <TideLine className="lg:col-span-12 lg:row-start-3 mt-4" />
+
       {/* Di layar lebar deskripsi naik ke kanan atas; urutan baca (label, judul, deskripsi) tetap */}
       <p
         data-fade
@@ -445,8 +425,8 @@ export function ActivitiesHeader({
 }
 
 /* -------------------------------------------------------------------------- */
-/* 08 · Tulisan: kertas naskah Jepang (genkō yōshi). Judul diketik huruf demi  */
-/* huruf ke dalam kotak, lalu kursor berkedip di kotak kosong berikutnya.      */
+/* 08 · Tulisan: deretan gelembung. Gelembung naik satu per satu, judul diketik */
+/* ke dalamnya, lalu kursor berkedip di gelembung kosong berikutnya.           */
 /* -------------------------------------------------------------------------- */
 
 /** Jumlah kotak yang dirender; yang tampil 6 (ponsel), 8 (tablet), 10 (desktop) */
@@ -472,8 +452,7 @@ export function BlogHeader({
     const q = gsap.utils.selector(root);
     const n = chars.length;
     const tl = gsap.timeline({ scrollTrigger: enter(root) });
-    tl.from(q("[data-rule]"), { scaleX: 0, duration: 1.1, ease: "power3.inOut" }, 0)
-      .from(q("[data-cell]"), { autoAlpha: 0, duration: 0.5, stagger: 0.04, ease: "power1.out" }, 0.15)
+    tl.from(q("[data-cell]"), { autoAlpha: 0, y: 70, scale: 0.4, duration: 1, stagger: 0.06, ease: "back.out(1.5)" }, 0.1)
       // Huruf muncul satu per satu (ditulis); kursor (variabel --i) melompat ke kotak setelahnya
       .from(q("[data-ch]"), { autoAlpha: 0, scale: 1.3, duration: 0.2, stagger: 0.16, ease: "power2.out" }, 0.6)
       .fromTo(
@@ -493,35 +472,35 @@ export function BlogHeader({
         <span
           aria-hidden
           data-sheet
-          className="relative grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] border-r border-primary/15 [--cols:6] [container-type:inline-size] md:[--cols:8] lg:[--cols:10]"
+          className="relative grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] [--cols:6] [container-type:inline-size] md:[--cols:8] lg:[--cols:10]"
           style={{ "--i": chars.length } as CSSProperties}
         >
-          <span data-rule className="absolute inset-x-0 top-0 h-px origin-left bg-primary/40" />
-          <span data-rule className="absolute inset-x-0 bottom-0 h-px origin-right bg-primary/40" />
           {Array.from({ length: SHEET_CELLS }, (_, i) => (
             <span
               key={i}
               data-cell
-              className={`relative grid aspect-square place-items-center border-l border-primary/15 ${
-                i >= 8 ? "max-lg:hidden" : i >= 6 ? "max-md:hidden" : ""
-              }`}
+              className={`relative aspect-square p-1 md:p-1.5 ${i >= 8 ? "max-lg:hidden" : i >= 6 ? "max-md:hidden" : ""}`}
             >
-              {/* Garis bantu putus-putus 田 seperti kertas latihan menulis */}
-              <span className="absolute inset-x-[14%] top-1/2 border-t border-dashed border-line" />
-              <span className="absolute inset-y-[14%] left-1/2 border-l border-dashed border-line" />
-              {chars[i] && (
-                <span
-                  data-ch
-                  className={`relative text-[length:calc(100cqi/var(--cols)*0.68)] leading-none ${/[a-z]/i.test(chars[i]) ? "italic" : ""}`}
-                >
-                  {chars[i]}
-                </span>
-              )}
+              {/* Tiap kotak naskah = satu gelembung udara */}
+              <span
+                className="sea-float relative grid size-full place-items-center rounded-full bg-[radial-gradient(circle_at_50%_120%,rgb(167_216_242/0.2),rgb(8_24_38/0.5)_62%)] shadow-[inset_0_0_24px_rgb(167_216_242/0.16)] ring-1 ring-accent/30"
+                style={{ animationDelay: `${-i * 0.7}s` }}
+              >
+                <span className="absolute left-[20%] top-[13%] h-[12%] w-[24%] -rotate-[28deg] rounded-full bg-accent/40 blur-[2px]" />
+                {chars[i] && (
+                  <span
+                    data-ch
+                    className={`relative text-[length:calc(100cqi/var(--cols)*0.58)] leading-none ${/[a-z]/i.test(chars[i]) ? "italic" : ""}`}
+                  >
+                    {chars[i]}
+                  </span>
+                )}
+              </span>
             </span>
           ))}
-          {/* Kursor di tengah kotak ke-(--i) */}
+          {/* Kursor di tengah gelembung ke-(--i) */}
           <span
-            className="pointer-events-none absolute top-[22%] h-[56%] w-[3px] -translate-x-1/2 rounded-full bg-primary motion-safe:animate-caret"
+            className="pointer-events-none absolute top-[28%] h-[44%] w-[3px] -translate-x-1/2 rounded-full bg-accent motion-safe:animate-caret"
             style={{ left: "calc((var(--i) + 0.5) * 100% / var(--cols))" }}
           />
         </span>

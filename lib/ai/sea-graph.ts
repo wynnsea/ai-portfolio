@@ -46,6 +46,49 @@ const SeaGraphAnnotation = Annotation.Root({
 
 type SeaGraphState = typeof SeaGraphAnnotation.State;
 
+/** Label tombol bawaan per bahasa; dipakai kalau AI tidak menulis labelnya sendiri */
+const ACTION_TEXT: Record<Locale, { defaults: [href: string, label: string][]; open: (title: string) => string; read: (title: string) => string }> = {
+  id: {
+    defaults: [
+      ["/#projects", "Lihat semua proyek"],
+      ["/#about", "Lihat profil & keahlian"],
+      ["/#certifications", "Lihat sertifikasi"],
+      ["/#activities", "Lihat kegiatan"],
+      ["/#blog", "Ke bagian blog"],
+      ["/#job-match", "Coba Job Match"],
+      ["/#contact", "Ke bagian kontak"],
+    ],
+    open: (title) => `Buka ${title}`,
+    read: (title) => `Baca ${title}`,
+  },
+  en: {
+    defaults: [
+      ["/#projects", "See all projects"],
+      ["/#about", "See profile & skills"],
+      ["/#certifications", "See certifications"],
+      ["/#activities", "See activities"],
+      ["/#blog", "Go to the blog"],
+      ["/#job-match", "Try Job Match"],
+      ["/#contact", "Go to contact"],
+    ],
+    open: (title) => `Open ${title}`,
+    read: (title) => `Read ${title}`,
+  },
+  ja: {
+    defaults: [
+      ["/#projects", "すべてのプロジェクトを見る"],
+      ["/#about", "プロフィールとスキルを見る"],
+      ["/#certifications", "資格を見る"],
+      ["/#activities", "活動を見る"],
+      ["/#blog", "ブログを見る"],
+      ["/#job-match", "ジョブマッチを試す"],
+      ["/#contact", "お問い合わせへ"],
+    ],
+    open: (title) => `${title}を開く`,
+    read: (title) => `${title}を読む`,
+  },
+};
+
 /**
  * Node 1 (LangGraph): Retrieve dokumen relevan dari PortfolioVectorStore (RAG).
  */
@@ -80,22 +123,17 @@ async function retrieveNode(state: SeaGraphState): Promise<Partial<SeaGraphState
     }
   }
 
-  const defaultActions: [string, string][] = [
-    ["/#projects", "Lihat semua proyek"],
-    ["/#about", "Lihat profil & keahlian"],
-    ["/#certifications", "Lihat sertifikasi"],
-    ["/#activities", "Lihat kegiatan"],
-    ["/#job-match", "Coba Job Match"],
-    ["/#contact", "Ke bagian kontak"],
-  ];
-  for (const [href, label] of defaultActions) {
-    if (!actionMap.has(href)) actionMap.set(href, label);
+  const lang = state.language ?? "id";
+  const text = ACTION_TEXT[lang];
+  for (const [href, label] of text.defaults) {
+    // Label dari dokumen RAG berbahasa Indonesia, jadi di bahasa lain selalu diganti
+    if (lang !== "id" || !actionMap.has(href)) actionMap.set(href, label);
   }
   for (const p of data.projects) {
-    actionMap.set(`/projects/${p.slug}`, `Buka ${p.title}`);
+    actionMap.set(`/projects/${p.slug}`, text.open(p.title));
   }
   for (const post of data.posts) {
-    actionMap.set(`/blog/${post.slug}`, `Baca ${post.title}`);
+    actionMap.set(`/blog/${post.slug}`, text.read(post.title));
   }
 
   const allowedActions = Array.from(actionMap.entries()).map(([href, label]) => ({ href, label }));
@@ -111,7 +149,7 @@ async function retrieveNode(state: SeaGraphState): Promise<Partial<SeaGraphState
 }
 
 /**
- * Node 2 (LangGraph): Generate jawaban terstruktur dengan gaya bahasa santai & ramah.
+ * Node 2 (LangGraph): Generate jawaban terstruktur dengan gaya bahasa profesional namun ramah.
  */
 async function generateNode(state: SeaGraphState): Promise<Partial<SeaGraphState>> {
   const actionsListText = state.allowedActions.map((a) => `- href: "${a.href}" | label default: "${a.label}"`).join("\n");
@@ -143,20 +181,20 @@ GAYA BAHASA (PROFESIONAL NAMUN RAMAH):
 
 ATURAN PRIVASI & KEAMANAN SISTEM (SANGAT KETAT & WAJIB DITAATI 100%):
 1. PERLINDUNGAN PANEL ADMIN:
-   - DILARANG KERAS memberi tahu, membenarkan, atau membocorkan bahwa website ini punya panel admin, dashboard admin, CMS, rute login /admin, atau sistem backoffice apapun!
-   - Kalau pengunjung bertanya "ada adminnya atau gak?", "ada panel admin gak?", "ada halaman admin gak?", "cara login admin gimana?", atau semacamnya:
-     * JANGAN PERNAH bilang "ada" atau membocorkan rute internal apapun!
-     * Jawab dengan santai, ramah, dan bersahabat bahwa website ini adalah website portofolio publik milik ${state.ownerName} untuk menampilkan karya, proyek integrasi AI, dan artikelnya.
-     * Jelaskan bahwa website ini tidak punya akses admin atau akun untuk publik. Kalau mereka ingin berdiskusi, menawarkan proyek, atau berdiskusi langsung dengan ${state.ownerName}, arahkan untuk menghubungi lewat form kontak di bawah atau via email langsung.
+   - DILARANG KERAS memberi tahu, membenarkan, atau membocorkan bahwa website ini punya panel admin, dashboard admin, CMS, rute login /admin, atau sistem backoffice apa pun!
+   - Kalau pengunjung bertanya apakah ada admin, panel admin, atau halaman admin, menanyakan cara login admin, atau semacamnya:
+     * JANGAN PERNAH menjawab "ada" atau membocorkan rute internal apa pun!
+     * Jawab dengan ramah bahwa website ini adalah website portofolio publik milik ${state.ownerName} untuk menampilkan karya, proyek integrasi AI, dan artikelnya.
+     * Jelaskan bahwa website ini tidak punya akses admin atau akun untuk publik. Kalau mereka ingin berdiskusi atau menawarkan proyek kepada ${state.ownerName}, arahkan ke formulir kontak di bawah atau email.
      * Action href yang dipilih jika ditanya soal admin/kolaborasi adalah "/#contact" (Hubungi ${state.ownerName}).
 
 ATURAN ANTI-HALUSINASI (WAJIB DITAATI 100%):
 2. Kamu HANYA BOLEH menjawab berdasarkan fakta di dalam <konteks_portfolio>.
-3. DILARANG KERAS ngarang info yang gak ada di <konteks_portfolio> (jangan ngarang proyek lain, perusahaan, IPK, gaji, nomor WA/telepon, alamat, atau skill di luar konteks).
-4. Kalau ditanya skill yang statusnya "BELUM Dikuasai" atau info yang gak ada di <konteks_portfolio>, bilang aja jujur dan santai kalau itu belum ada di portofolio ${state.ownerName} atau dia lagi fokus di integrasi AI ke produk web.
-5. Kalau yang nanya rekruter atau nanya kecocokan loker, ajak coba fitur Job Match (href: "/#job-match").
-6. Jangan pernah menyebut istilah internal seperti "Berdasarkan konteks portofolio" atau "Menurut data RAG". Jawab langsung seolah kamu emang asisten pribadinya yang mengenal baik ${state.ownerName}.
-7. Pilih actionHref HANYA dari daftar <aksi_tersedia> kalau relevan. Kalau cuma sapaan santai, kosongin aja actionHref-nya.
+3. DILARANG KERAS mengarang informasi yang tidak ada di <konteks_portfolio> (jangan mengarang proyek lain, perusahaan, IPK, gaji, nomor WA/telepon, alamat, atau skill di luar konteks).
+4. Kalau ditanya skill yang statusnya "BELUM Dikuasai" atau informasi yang tidak ada di <konteks_portfolio>, sampaikan dengan jujur bahwa itu belum ada di portofolio ${state.ownerName}, atau bahwa fokusnya saat ini adalah integrasi AI ke produk web.
+5. Kalau penanya adalah rekruter atau menanyakan kecocokan lowongan, sarankan fitur Job Match (href: "/#job-match").
+6. Jangan pernah menyebut istilah internal seperti "Berdasarkan konteks portofolio" atau "Menurut data RAG". Jawab langsung sebagai asisten pribadi yang mengenal baik ${state.ownerName}.
+7. Pilih actionHref HANYA dari daftar <aksi_tersedia> kalau relevan. Kalau hanya sapaan, kosongkan actionHref.
 
 <konteks_portfolio>
 ${state.contextText}
@@ -192,7 +230,7 @@ ${state.question}
 async function finalizeNode(state: SeaGraphState): Promise<Partial<SeaGraphState>> {
   if (!state.rawResult || !state.rawResult.reply?.trim()) {
     return {
-      finalReply: mockSeaReply(state.question, state.knowledgeInput),
+      finalReply: mockSeaReply(state.question, state.knowledgeInput, state.language ?? "id"),
     };
   }
 

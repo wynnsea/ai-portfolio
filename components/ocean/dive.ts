@@ -1,0 +1,120 @@
+/*
+ * Pemetaan scroll → posisi penyelaman. Dipakai bersama oleh adegan 3D (ocean-scene.ts) dan pengukur kedalaman
+ * (depth-gauge.tsx) supaya angka meter di layar selalu cocok dengan apa yang terlihat di laut.
+ *
+ * Homepage:
+ *   hero     0 → 0,55 layar : kamera di atas air, turun pelan dari 1,9 ke 0,9
+ *   menyelam 0,55 → 1 layar : kamera menembus permukaan (0,9 → −3)
+ *   laut     sisa halaman   : turun linear sampai dasar laut (−160) di akhir halaman
+ *
+ * Halaman lain langsung di dalam air, masing-masing mulai di kedalamannya sendiri (diveStart), turun dengan laju
+ * tetap per layar, dan berakhir di dasar lautnya sendiri: halaman pendek = laut lebih dangkal.
+ */
+
+export const SEABED_Y = -163;
+export const BOTTOM_Y = -160;
+/** Kedalaman dasar laut dalam meter (ditampilkan di pengukur) */
+export const MAX_METERS = 4200;
+
+/** Ketinggian kamera saat baru masuk air */
+const TOP_Y = -3;
+/** Halaman selain homepage: turun sekian satuan per satu tinggi layar scroll */
+const RATE = 13;
+/** Kamera mulai menunduk & kabut menebal pada jarak ini dari dasar laut */
+const NEAR = 22;
+
+export type DiveState = {
+  /** Ketinggian kamera di dunia 3D (y), positif = di atas air */
+  camY: number;
+  /** 0 di hero → 1 saat kamera sudah di bawah air */
+  hero: number;
+  /** 0..1 kedalaman (0 = baru masuk, 1 = dasar laut terdalam) */
+  depth: number;
+  /** Kedalaman yang ditampilkan, dalam meter */
+  meters: number;
+  /** 0..1 kedekatan ke dasar laut halaman ini (1 = akhir halaman) */
+  near: number;
+  /** Ketinggian dasar laut halaman ini (y) */
+  floor: number;
+};
+
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+/** Kedalaman awal halaman (y) menurut path tanpa prefix bahasa; null = homepage, mulai di atas air */
+export function diveStart(path: string): number | null {
+  if (path === "/") return null;
+  if (path.startsWith("/blog")) return -56; // zona senja: gelap & tenang untuk membaca, paus melintas
+  if (path.startsWith("/activities")) return -13; // di tengah kawanan ikan
+  return -6; // proyek: tepat di bawah permukaan, bersama lumba-lumba
+}
+
+/** Kedalaman 0..1 dari ketinggian kamera */
+export const depthAt = (camY: number) => clamp((TOP_Y - camY) / (TOP_Y - BOTTOM_Y));
+
+/** Kamera di dalam air pada ketinggian `camY`, di halaman yang berakhir pada ketinggian `end` */
+function under(camY: number, end: number): DiveState {
+  const depth = depthAt(camY);
+  return {
+    camY,
+    hero: 1,
+    depth,
+    // Meter tidak linear: zona dangkal terasa lebih lama (section awal), lalu turun cepat ke zona dalam
+    meters: 12 + (MAX_METERS - 12) * Math.pow(depth, 1.6),
+    near: clamp(1 - (camY - end) / NEAR),
+    floor: end - (BOTTOM_Y - SEABED_Y),
+  };
+}
+
+export function diveState(scrollY: number, vh: number, maxScroll: number, start: number | null = null): DiveState {
+  if (start !== null) {
+    const end = Math.max(BOTTOM_Y, start - (RATE * maxScroll) / vh);
+    return under(start + (end - start) * clamp(scrollY / Math.max(1, maxScroll)), end);
+  }
+  const heroEnd = vh * 0.55;
+  const surfaceEnd = vh;
+  if (scrollY <= heroEnd) {
+    const k = clamp(scrollY / heroEnd);
+    return { camY: 1.9 - k * 1.0, hero: k * 0.4, depth: 0, meters: 0, near: 0, floor: SEABED_Y };
+  }
+  if (scrollY <= surfaceEnd) {
+    const k = smooth(clamp((scrollY - heroEnd) / (surfaceEnd - heroEnd)));
+    const camY = 0.9 - k * 3.9;
+    return { camY, hero: 0.4 + k * 0.6, depth: 0, meters: Math.max(0, -camY) * 4, near: 0, floor: SEABED_Y };
+  }
+  const k = clamp((scrollY - surfaceEnd) / Math.max(1, maxScroll - surfaceEnd));
+  return under(TOP_Y + (BOTTOM_Y - TOP_Y) * k, BOTTOM_Y);
+}
+
+/** Campuran dua keadaan (perjalanan kamera saat pindah halaman) */
+export function mixDive(a: DiveState, b: DiveState, t: number): DiveState {
+  const m = (k: keyof DiveState) => a[k] + (b[k] - a[k]) * t;
+  return { camY: m("camY"), hero: m("hero"), depth: m("depth"), meters: m("meters"), near: m("near"), floor: m("floor") };
+}
+
+export type Zone = "surface" | "sunlight" | "twilight" | "midnight" | "abyss";
+
+/** Zona laut menurut kedalaman (batas oseanografi umum) */
+export function zoneFor(meters: number): Zone {
+  if (meters < 1) return "surface";
+  if (meters < 200) return "sunlight";
+  if (meters < 1000) return "twilight";
+  if (meters < 4000) return "midnight";
+  return "abyss";
+}
+
+/**
+ * Warna badan air (linear, sebelum tone mapping) menurut kedalaman dan arah pandang.
+ * Harus sama persis dengan `underBase` di ocean-shader.ts karena dipakai sebagai warna kabut objek 3D.
+ */
+export function underBase(depth: number, day: number, up = 0): [number, number, number] {
+  const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+  const deep = [0.0003, 0.0018, 0.0055];
+  const mid = [mix(0.001, 0.002, day), mix(0.0065, 0.024, day), mix(0.016, 0.062, day)];
+  const shallow = [mix(0.002, 0.008, day), mix(0.012, 0.09, day), mix(0.026, 0.17, day)];
+  const e1 = Math.exp(-depth * 0.018);
+  const e2 = Math.exp(-depth * 0.07);
+  const t = clamp((up + 0.9) / 1.8);
+  const g = mix(0.45, 1.9, t * t * (3 - 2 * t));
+  return [0, 1, 2].map((i) => (deep[i] + (mid[i] - deep[i]) * e1 + (shallow[i] - mid[i]) * e2) * g) as [number, number, number];
+}

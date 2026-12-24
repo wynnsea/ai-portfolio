@@ -1,5 +1,4 @@
-import { after, connection } from "next/server";
-import { ensureTranslations } from "@/lib/i18n/auto-translate";
+import { AutoTranslate } from "@/components/auto-translate";
 import { Suspense } from "react";
 import { Hero } from "@/components/hero";
 import { Statement } from "@/components/statement";
@@ -11,22 +10,26 @@ import { BlogSection } from "@/components/blog/blog-section";
 import { JobMatchSection } from "@/components/ai/job-match-section";
 import { EcosystemSection } from "@/components/ecosystem-section";
 import { ContactFooter } from "@/components/contact-footer";
-import { getPublicActivities, getPublicCertifications, getPublicPosts, getPublicProjects, getPublicSettings } from "@/lib/public-api";
+import {
+  getCachedPublicActivities,
+  getCachedPublicCertifications,
+  getCachedPublicPosts,
+  getCachedPublicProjects,
+  getCachedPublicSettings,
+} from "@/lib/public-api-cached";
 import { hasLocale, type Locale } from "@/lib/i18n/config";
 import { notFound } from "next/navigation";
 
-async function HomeContent({ lang }: { lang: Locale }) {
-  // Konten yang belum punya terjemahan EN/JA diterjemahkan di belakang layar setelah halaman terkirim.
-  // connection() dulu: saat prerender (build/cek dev) baris ini tidak pernah lewat, jadi Date.now() di
-  // ensureTranslations hanya berjalan saat melayani pengunjung (error "blocking-prerender-current-time").
-  await connection();
-  after(ensureTranslations);
+async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] }) {
+  const { lang: rawLang } = await params;
+  if (!hasLocale(rawLang)) notFound();
+  const lang: Locale = rawLang;
   const [projects, certifications, activities, posts, settings] = await Promise.all([
-    getPublicProjects(lang),
-    getPublicCertifications(lang),
-    getPublicActivities(lang),
-    getPublicPosts(lang),
-    getPublicSettings(lang),
+    getCachedPublicProjects(lang),
+    getCachedPublicCertifications(lang),
+    getCachedPublicActivities(lang),
+    getCachedPublicPosts(lang),
+    getCachedPublicSettings(lang),
   ]);
 
   return (
@@ -36,7 +39,6 @@ async function HomeContent({ lang }: { lang: Locale }) {
           settings={settings}
           projectCount={projects.length}
           certificationCount={certifications.length}
-          covers={projects.filter((p) => p.cover).map((p) => ({ src: p.cover!, title: p.title }))}
         />
         <Statement />
         <AboutSection settings={settings} lang={lang} />
@@ -53,12 +55,15 @@ async function HomeContent({ lang }: { lang: Locale }) {
   );
 }
 
-export default async function Home({ params }: PageProps<"/[lang]">) {
-  const { lang } = await params;
-  if (!hasLocale(lang)) notFound();
+export default function Home({ params }: PageProps<"/[lang]">) {
   return (
-    <Suspense fallback={null}>
-      <HomeContent lang={lang} />
-    </Suspense>
+    <>
+      <Suspense fallback={<div className="min-h-svh" />}>
+        <HomeContent params={params} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AutoTranslate />
+      </Suspense>
+    </>
   );
 }

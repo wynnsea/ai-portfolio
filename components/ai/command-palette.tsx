@@ -212,7 +212,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[90] flex items-start justify-center bg-primary/40 px-4 pt-[14vh] backdrop-blur-sm"
+          className="sea-ink fixed inset-0 z-[90] flex items-start justify-center bg-abyss/60 px-4 pt-[14vh] backdrop-blur-sm"
           onMouseDown={(e) => e.target === e.currentTarget && close()}
         >
           <motion.div
@@ -223,10 +223,14 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-[0_40px_100px_-20px_rgba(42,86,119,0.5)]"
+            className="sea-panel w-full max-w-xl overflow-hidden rounded-[1.75rem]"
           >
             <div className="flex items-center gap-3 border-b border-line px-5">
-              <span aria-hidden className="text-secondary">⌕</span>
+              {/* Mencari = memindai dengan sonar */}
+              <span aria-hidden className="relative grid size-4 shrink-0 place-items-center">
+                <span className="absolute inset-0 animate-ping rounded-full bg-accent/40 motion-reduce:animate-none" />
+                <span className="size-1.5 rounded-full bg-accent" />
+              </span>
               <input
                 ref={inputRef}
                 value={query}
@@ -268,7 +272,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
                       <span className="block truncate text-sm font-medium">{item.title}</span>
                       <span className="block truncate text-xs text-secondary">{item.subtitle}</span>
                     </span>
-                    {i === active && <span aria-hidden className="text-secondary">↵</span>}
+                    {i === active && <span aria-hidden className="text-accent">↵</span>}
                   </button>
                 </li>
               ))}
@@ -276,7 +280,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
 
             <div className="flex items-center justify-between border-t border-line px-5 py-3 text-xs text-secondary">
               <span>{t.search.hint}</span>
-              <AiBadge />
+              <AiBadge className="text-secondary" />
             </div>
           </motion.div>
         </motion.div>

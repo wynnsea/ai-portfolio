@@ -159,6 +159,8 @@ export function WaterCursor() {
     };
     const onDown = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      // Bulan/matahari di hero sengaja polos: cincin cipratan di sana terlihat seperti tombol
+      if (e.target instanceof Element && e.target.closest("[data-sky-orb]")) return;
       // Cipratan: beberapa cincin bertingkat + tetesan
       addRipple(e.clientX, e.clientY, 34, 1000, 1.8);
       addRipple(e.clientX, e.clientY, 58, 1300, 1.4);

@@ -2,8 +2,9 @@ import Image from "next/image";
 import { ecosystem, type EcosystemProduct } from "@/lib/ecosystem";
 import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
-import { Wave } from "@/components/wave";
 import { EcosystemHeader } from "@/components/section-headers";
+import { Bubbles, Caustics, TiltCard } from "@/components/ocean/sea-fx";
+import { Surface } from "@/components/ocean/surface";
 import { fmt, getDictionary, type Dictionary, type Locale } from "@/lib/i18n";
 
 type EcoText = Dictionary["ecosystem"];
@@ -26,23 +27,27 @@ function StatusChip({ status, t }: { status: EcosystemProduct["status"]; t: EcoT
 /** Screenshot dalam bingkai jendela browser */
 function BrowserShot({ product, t }: { product: EcosystemProduct; t: EcoText }) {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_40px_80px_-40px_rgba(42,86,119,0.55)] ring-1 ring-line">
-      <div className="flex items-center gap-1.5 border-b border-line px-4 py-2.5">
-        <span className="size-2 rounded-full bg-line" />
-        <span className="size-2 rounded-full bg-line" />
-        <span className="size-2 rounded-full bg-line" />
+    <TiltCard max={6} className="rounded-[2rem]">
+    <div className="sea-glass overflow-hidden rounded-[2rem] p-2 md:p-2.5">
+      <div className="flex items-center gap-1.5 px-4 pb-2.5 pt-1.5">
+        <span className="size-2 rounded-full bg-accent/70" />
+        <span className="size-2 rounded-full bg-foam/25" />
+        <span className="size-2 rounded-full bg-foam/25" />
         <span className="ml-3 truncate font-sans text-[11px] text-secondary">{product.domain}</span>
       </div>
-      <div className="relative aspect-[16/10] overflow-hidden">
+      <div className="relative aspect-[16/10] overflow-hidden rounded-[1.5rem]">
         <Image
           src={product.image}
           alt={fmt(t.shotAlt, { name: product.name })}
           fill
           sizes="(min-width: 1024px) 680px, 92vw"
-          className="object-cover object-top transition-transform duration-[1400ms] ease-expo group-hover:scale-[1.03]"
+          className="object-cover object-top transition-transform duration-[1400ms] ease-expo group-hover:scale-[1.04]"
         />
+        {/* Tidak tampil saat diam: di screenshot yang gelap jaring cahayanya menutupi isi aplikasinya */}
+        <Caustics className="opacity-0 transition-opacity duration-700 group-hover:opacity-20" />
       </div>
     </div>
+    </TiltCard>
   );
 }
 
@@ -57,14 +62,17 @@ function ProductRow({ product, index, t }: { product: EcosystemProduct; index: n
 
   const content = (
     <>
-      <div className={`lg:col-span-7 ${flip ? "lg:order-2" : ""}`}>{visual}</div>
+      <Surface from={flip ? 1 : -1} className={`lg:col-span-7 ${flip ? "lg:order-2" : ""}`}>
+        <div className="sea-float" style={{ animationDelay: `${-index * 1.7}s`, animationDuration: "8s" }}>
+          {visual}
+        </div>
+      </Surface>
       <div className={`relative lg:col-span-5 ${flip ? "lg:order-1 lg:pr-6" : "lg:pl-6"}`}>
-        {/* Kanji samar di belakang teks */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -top-10 right-0 select-none font-jp text-[8rem] leading-none text-primary/[0.06] md:text-[10rem]"
-        >
-          {product.kanji}
+        {/* Pelampung: kanji produk mengapung di atas teks */}
+        <span aria-hidden className="sea-float pointer-events-none absolute -top-8 right-0 select-none md:-top-10" style={{ animationDelay: `${-index * 2.1}s` }}>
+          <span className="grid size-20 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_28%,rgb(167_216_242/0.35),rgb(8_24_38/0.6)_65%)] font-jp text-4xl text-foam ring-1 ring-foam/20 md:size-24 md:text-5xl">
+            {product.kanji}
+          </span>
         </span>
         <div className="relative flex items-center gap-3">
           <span className="font-sans text-xs tabular-nums text-secondary">{String(index + 1).padStart(2, "0")}</span>
@@ -94,7 +102,7 @@ function ProductRow({ product, index, t }: { product: EcosystemProduct; index: n
   );
 
   // Baris pertama tanpa garis atas: header section sudah punya garis bawah sendiri
-  const rowClass = `group grid items-center gap-10 py-14 md:py-20 lg:grid-cols-12 lg:gap-14 ${index ? "border-t border-primary/15" : "pt-0 md:pt-0"}`;
+  const rowClass = `group grid items-center gap-10 py-16 md:py-24 lg:grid-cols-12 lg:gap-14 ${index ? "" : "pt-0 md:pt-0"}`;
   return (
     <Reveal>
       {external ? (
@@ -122,8 +130,8 @@ export function EcosystemSection({ lang = "id" }: { lang?: Locale } = {}) {
     return tr ? { ...p, summary: tr.summary, tags: [...tr.tags], cta: tr.cta || undefined } : p;
   });
   return (
-    <section id="ecosystem" className="relative overflow-hidden bg-tertiary py-28 md:py-40">
-      <Wave from="white" />
+    <section id="ecosystem" className="sea-ink relative overflow-hidden py-28 md:py-40">
+      <Bubbles count={6} height="120vh" />
       {/* Kanji 海 ("laut") di latar belakang */}
       <Parallax
         offset={200}

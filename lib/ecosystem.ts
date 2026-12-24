@@ -20,30 +20,17 @@ export type EcosystemProduct = {
 
 export const ecosystem: EcosystemProduct[] = [
   {
-    id: "shop",
-    name: "Wynnsea Templates",
-    kanji: "店",
-    domain: "templates.wynnsea.my.id",
-    href: "https://templates.wynnsea.my.id",
+    id: "delphin",
+    name: "Delphin AI",
+    kanji: "話",
+    domain: "delphin.wynnsea.my.id",
+    href: "https://delphin.wynnsea.my.id",
     status: "Live",
     summary:
-      "Toko template web siap pakai: landing page, dashboard, dan toko online. Puluhan template bisa diunduh gratis, yang berbayar punya demo live yang bisa dicoba dulu.",
-    tags: ["Template", "Next.js", "Tailwind CSS"],
-    cta: "Lihat template",
-    image: "/images/ecosystem/shop.webp",
-  },
-  {
-    id: "synseafy",
-    name: "Synseafy",
-    kanji: "音",
-    domain: "music.wynnsea.my.id",
-    href: "https://music.wynnsea.my.id",
-    status: "Live",
-    summary:
-      "Pemutar musik pribadi bergaya liquid glass. Cari lagu dari YouTube Music, simpan yang kamu suka, dan susun playlist sendiri.",
-    tags: ["Musik", "PWA"],
-    cta: "Buka Synseafy",
-    image: "/images/ecosystem/music.webp",
+      "Asisten AI untuk mengobrol, belajar, dan coding. Pilih sendiri modelnya atau biarkan mode otomatis memilihkan yang paling cocok. Bisa langsung dicoba tanpa login dengan model dasarnya.",
+    tags: ["Asisten AI", "Multi-model"],
+    cta: "Coba Delphin",
+    image: "/images/ecosystem/delphin.webp",
   },
   {
     id: "photobooth",
@@ -70,5 +57,18 @@ export const ecosystem: EcosystemProduct[] = [
     tags: ["Template foto", "Gratis"],
     cta: "Pilih template",
     image: "/images/ecosystem/phototemplate-editor.webp",
+  },
+  {
+    id: "shop",
+    name: "Wynnsea Templates",
+    kanji: "店",
+    domain: "templates.wynnsea.my.id",
+    href: "https://templates.wynnsea.my.id",
+    status: "Live",
+    summary:
+      "Toko template web siap pakai: landing page, dashboard, dan toko online. Puluhan template bisa diunduh gratis, yang berbayar punya demo live yang bisa dicoba dulu.",
+    tags: ["Template", "Next.js", "Tailwind CSS"],
+    cta: "Lihat template",
+    image: "/images/ecosystem/shop.webp",
   },
 ];

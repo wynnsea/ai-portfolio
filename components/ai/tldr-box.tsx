@@ -5,6 +5,7 @@ import { Collapse, useLastValue } from "@/components/motion/presence";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { AiBadge, ThinkingDots } from "@/components/ai/typewriter";
+import { Caustics } from "@/components/ocean/sea-fx";
 import { useI18n } from "@/components/providers/i18n-provider";
 
 /** Ringkasan artikel buatan AI (dari /api/tldr). */
@@ -39,9 +40,11 @@ export function TldrBox({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="rounded-2xl border border-line p-6">
+    <div className="relative overflow-hidden rounded-[1.75rem] bg-foam/[0.05] p-6 ring-1 ring-foam/10 md:p-7">
+      <Caustics className="opacity-15" />
+      <div className="relative">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs uppercase tracking-[0.25em] text-secondary">TL;DR</p>
+        <p className="text-xs uppercase tracking-[0.25em] text-accent">TL;DR</p>
         <AiBadge className="text-secondary" />
       </div>
 
@@ -68,7 +71,7 @@ export function TldrBox({ slug }: { slug: string }) {
         <div className="space-y-3 animate-pulse" aria-busy="true" aria-label={t.preparing}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3">
-              <span className="size-2 rounded-full bg-primary/40 shrink-0" />
+              <span className="bead" />
               <div
                 style={{ width: i === 0 ? "90%" : i === 1 ? "80%" : "65%" }}
                 className="h-4 rounded-full bg-primary/15"
@@ -88,12 +91,13 @@ export function TldrBox({ slug }: { slug: string }) {
               transition={{ delay: i * 0.25, duration: 0.5 }}
               className="flex gap-3 text-sm leading-relaxed md:text-base"
             >
-              <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-primary" />
+              <span aria-hidden className="bead mt-[0.45em]" />
               {p}
             </motion.li>
           ))}
         </ul>
       </Collapse>
+      </div>
     </div>
   );
 }

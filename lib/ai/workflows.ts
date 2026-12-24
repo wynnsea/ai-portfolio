@@ -58,7 +58,7 @@ Jelaskan dengan gaya profesional namun ramah: fokus ke masalah nyata yang disele
     engineer: `Audiens: SESAMA DEVELOPER / ENGINEER.
 Jelaskan dengan gaya diskusi antar-engineer yang jelas: bahas tech stack-nya (${p.stack.join(", ")}), tantangan teknisnya, dan bagaimana ${ownerName} merancang alur sistem serta integrasi AI-nya.`,
     awam: `Audiens: ORANG AWAM (bahasa sederhana).
-Pakai perumpamaan sehari-hari yang gampang banget dibayangin, seru, dan sama sekali gak pakai istilah teknis yang njelimet. Intinya biar orang langsung paham apa yang dibikin ${ownerName} dan kenapa itu ngebantu banget.`,
+Pakai perumpamaan sehari-hari yang mudah dibayangkan, tanpa istilah teknis sama sekali. Tujuannya supaya siapa pun langsung paham apa yang dibuat ${ownerName} dan kenapa itu membantu.`,
   };
 
   const projectFacts = [
@@ -83,7 +83,7 @@ CARA MEMANGGIL & GAYA BAHASA:
 
 ATURAN ANTI-HALUSINASI:
 - Gunakan HANYA fakta dari <fakta_proyek> dan <konteks_rag>.
-- Jangan ngarang fitur, angka metrik, atau teknologi di luar data proyek.
+- Jangan mengarang fitur, angka metrik, atau teknologi di luar data proyek.
 
 ${audienceInstruction[level]}`;
 
@@ -110,7 +110,7 @@ ${state.ragContext}
 async function finalizeExplainNode(state: ExplainState): Promise<Partial<ExplainState>> {
   const text =
     state.generatedText ||
-    mockExplain(state.project.slug, state.level, state.project, state.ownerName) ||
+    mockExplain(state.project, state.level, state.ownerName, state.language ?? "id") ||
     state.project.summary;
   return { finalText: text };
 }
@@ -189,11 +189,11 @@ async function prepareTldrNode(state: TldrState): Promise<Partial<TldrState>> {
 async function generateTldrNode(state: TldrState): Promise<Partial<TldrState>> {
   const { post, articleBody } = state;
 
-  const systemPrompt = `Kamu adalah SEA AI yang ngeringkas artikel blog milik Wayan (Wynnsea) menjadi 3–4 poin TL;DR yang jelas, ringkas, dan mudah dipahami.
+  const systemPrompt = `Kamu adalah SEA AI yang meringkas artikel blog milik Wayan (Wynnsea) menjadi 3–4 poin TL;DR yang jelas, ringkas, dan mudah dipahami.
 
 GAYA BAHASA & ATURAN:
 - Bahasa Indonesia yang rapi namun ramah; hindari slang dan kalimat yang kaku.
-- Ringkasan WAJIB 100% berasal dari isi <artikel> di bawah, jangan ngarang fakta di luar artikel.
+- Ringkasan WAJIB 100% berasal dari isi <artikel> di bawah, jangan mengarang fakta di luar artikel.
 - Setiap poin cukup 1 kalimat singkat yang langsung ke intinya.`;
 
   const userPrompt = `<artikel>
@@ -219,7 +219,7 @@ ${articleBody}
 }
 
 async function finalizeTldrNode(state: TldrState): Promise<Partial<TldrState>> {
-  const points = state.generatedPoints ?? mockTldr(state.post.slug, state.post) ?? [state.post.excerpt];
+  const points = state.generatedPoints ?? mockTldr(state.post, state.language ?? "id") ?? [state.post.excerpt];
   return { finalPoints: points };
 }
 

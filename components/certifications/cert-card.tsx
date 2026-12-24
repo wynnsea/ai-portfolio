@@ -6,7 +6,8 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { Certification } from "@/lib/certifications";
-import { Reveal } from "@/components/motion/reveal";
+import { Surface } from "@/components/ocean/surface";
+import { Caustics, TiltCard, Ping } from "@/components/ocean/sea-fx";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
@@ -38,7 +39,7 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
       exit={{ opacity: 0 }}
       transition={{ duration: 0.25 }}
       onClick={onClose}
-      className="fixed inset-0 z-[95] flex items-center justify-center bg-primary/70 p-4 backdrop-blur-sm md:p-10"
+      className="sea-ink fixed inset-0 z-[95] flex items-center justify-center bg-abyss/75 p-4 backdrop-blur-sm md:p-10"
     >
       <motion.figure
         role="dialog"
@@ -48,17 +49,19 @@ function Lightbox({ cert, onClose }: { cert: Certification; onClose: () => void 
         exit={{ opacity: 0, y: 24, scale: 0.97 }}
         transition={{ duration: 0.45, ease }}
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-[0_40px_100px_-20px_rgba(42,86,119,0.6)]"
+        className="sea-panel flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-[2rem]"
       >
-        <div className="relative min-h-0 flex-1 bg-tertiary">
+        {/* Tinggi minimum: sebelum gambarnya termuat, panel tidak gepeng lalu melompat */}
+        <div className="relative grid min-h-[38svh] flex-1 place-items-center bg-abyss/60 md:min-h-[46svh]">
+          <Ping />
           <Image
             src={cert.cover!}
             alt={fmt(t.imageAlt, { title: cert.title, name: ownerName })}
             width={1400}
             height={1400}
             sizes="(min-width: 1024px) 900px, 95vw"
-            unoptimized
-            className="mx-auto h-auto max-h-[70svh] w-auto object-contain p-3 md:p-6"
+            unoptimized={!cert.cover!.startsWith("/")}
+            className="relative h-auto max-h-[70svh] w-auto object-contain p-3 md:p-6"
           />
         </div>
         <figcaption className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-5 py-4 md:px-6">
@@ -105,15 +108,20 @@ export function CertRow({ cert, index }: { cert: Certification; index: number })
   const meta = [cert.issuer, cert.year].filter(Boolean).join(" · ");
 
   return (
-    <li className="group border-t border-line last:border-b">
-      <Reveal delay={index * 0.06}>
-        <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-5 py-7 sm:grid-cols-[9rem_minmax(0,1fr)] md:gap-8 md:py-9">
+    <li className="group">
+      {/* Tiap sertifikat muncul bergantian dari kiri/kanan seperti terbawa arus */}
+      <Surface from={index % 2 ? 1 : -1} delay={index * 0.05}>
+        <TiltCard max={4} className="rounded-[2rem]">
+        <div className="sea-glass relative grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-5 overflow-hidden rounded-[2rem] p-5 sm:grid-cols-[9rem_minmax(0,1fr)] md:gap-8 md:p-7">
+          <Caustics className="opacity-0 transition-opacity duration-700 group-hover:opacity-40" />
+          {/* Mutiara di sudut */}
+          <span aria-hidden className="absolute right-5 top-5 pearl size-3 shadow-[0_0_16px_rgba(167,216,242,0.8)]" />
           <button
             type="button"
             onClick={() => cert.cover && setOpen(true)}
             disabled={!cert.cover}
             aria-label={cert.cover ? fmt(t.viewAria, { title: cert.title }) : undefined}
-            className="relative block aspect-[4/5] w-full overflow-hidden rounded-xl bg-white shadow-[0_18px_40px_-24px_rgba(42,86,119,0.5)] ring-1 ring-line transition-transform duration-700 ease-expo enabled:cursor-zoom-in group-hover:-translate-y-1 group-hover:-rotate-1"
+            className="sea-keep relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] ring-1 ring-white/30 transition-transform duration-700 ease-expo enabled:cursor-zoom-in group-hover:-rotate-2 group-hover:scale-[1.03]"
           >
             {cert.cover ? (
               <Image
@@ -165,7 +173,8 @@ export function CertRow({ cert, index }: { cert: Certification; index: number })
             </div>
           </div>
         </div>
-      </Reveal>
+        </TiltCard>
+      </Surface>
 
       <AnimatePresence>{open && cert.cover && <Lightbox cert={cert} onClose={close} />}</AnimatePresence>
     </li>

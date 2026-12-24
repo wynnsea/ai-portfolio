@@ -53,11 +53,11 @@ export const projects: Project[] = [
     role: "Full-stack & AI Integration",
     duration: "2 bulan", // isi: sesuaikan durasi pengerjaan
     summary:
-      "Website walk-in rekrutmen untuk PT Minori dengan AI yang menilai calon pemagang secara otomatis, jadi tim rekrutmen bisa langsung filter kandidat berdasarkan grade.",
+      "Website walk-in rekrutmen untuk PT Minori dengan AI yang menilai calon pemagang secara otomatis, sehingga tim rekrutmen bisa langsung memfilter kandidat berdasarkan grade.",
     overview:
-      "Minori AI RCR adalah website walk-in rekrutmen untuk calon pemagang di PT Minori. Peserta mendaftar dan mengisi biodata langsung di website, lalu mengerjakan tes. Di dalam sistemnya saya integrasikan AI yang mengolah biodata dan hasil tes tiap peserta menjadi satu grade. Dari dashboard, tim rekrutmen tinggal filter dan urutkan kandidat berdasarkan grade, gak perlu cek satu per satu lagi.",
+      "Minori AI RCR adalah website walk-in rekrutmen untuk calon pemagang di PT Minori. Peserta mendaftar dan mengisi biodata langsung di website, lalu mengerjakan tes. Di dalam sistemnya saya integrasikan AI yang mengolah biodata dan hasil tes tiap peserta menjadi satu grade. Dari dashboard, tim rekrutmen cukup memfilter dan mengurutkan kandidat berdasarkan grade, tanpa perlu memeriksa satu per satu.",
     challenge:
-      "Saat walk-in, pendaftar bisa datang banyak dalam waktu singkat. Menilai biodata dan hasil tes satu per satu itu makan waktu, dan hasilnya bisa beda-beda tergantung siapa yang menilai. Sistemnya harus memberi penilaian yang konsisten untuk semua peserta dan tetap mudah dipahami tim rekrutmen.",
+      "Saat walk-in, pendaftar bisa datang banyak dalam waktu singkat. Menilai biodata dan hasil tes satu per satu memakan waktu, dan hasilnya bisa berbeda tergantung siapa yang menilai. Sistemnya harus memberi penilaian yang konsisten untuk semua peserta dan tetap mudah dipahami tim rekrutmen.",
     approach: [
       "Membangun alur walk-in di website: pendaftaran, pengisian biodata, sampai tes peserta dalam satu tempat.",
       "Menyusun kriteria penilaian dari biodata dan hasil tes, lalu menerjemahkannya jadi instruksi yang dipakai AI saat memberi grade.",

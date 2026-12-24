@@ -37,10 +37,14 @@ export function localePath(lang: Locale, path: string = "/"): string {
   return `/${lang}${clean}`;
 }
 
-/** Pisahkan prefix bahasa dari pathname URL browser: "/ja/blog/x" → { lang: "ja", path: "/blog/x" } */
+/**
+ * Pisahkan prefix bahasa dari pathname: "/ja/blog/x" → { lang: "ja", path: "/blog/x" }.
+ * Prefix bahasa default juga dibuang: proxy me-rewrite "/" ke "/en", dan usePathname() bisa mengembalikan
+ * path hasil rewrite itu ("/en"), yang tetap harus dianggap halaman utama.
+ */
 export function splitLocale(pathname: string): { lang: Locale; path: string } {
   const [, first, ...rest] = pathname.split("/");
-  if (hasLocale(first) && first !== defaultLocale) {
+  if (hasLocale(first)) {
     return { lang: first, path: `/${rest.join("/")}` };
   }
   return { lang: defaultLocale, path: pathname || "/" };

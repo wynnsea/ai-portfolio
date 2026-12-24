@@ -2,13 +2,14 @@
 
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { useReducedMotion } from "motion/react";
+import { useReduced } from "@/components/motion/use-reduced";
 import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import type { Project } from "@/lib/projects";
 import { ProjectCover } from "@/components/projects/project-cover";
 import { HorizontalProjectCard, ProjectStageChip } from "@/components/projects/project-card";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { Caustics } from "@/components/ocean/sea-fx";
 import { fmt } from "@/lib/i18n/format";
 
 /** Jarak scroll untuk tiap pergantian proyek, relatif terhadap tinggi layar */
@@ -35,7 +36,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
   const lenis = useLenis();
   const { t: dict, href } = useI18n();
   const t = dict.projects;
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReduced();
   const pinRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<ScrollTrigger | null>(null);
   const [active, setActive] = useState(0);
@@ -56,7 +57,7 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
       const steps = total - 1;
 
       // Keadaan awal: hanya proyek pertama yang terlihat
-      gsap.set(covers.slice(1), { clipPath: "inset(100% 0% 0% 0%)" });
+      gsap.set(covers.slice(1), { clipPath: "circle(0% at 50% 100%)" });
       gsap.set(details.slice(1), { autoAlpha: 0, y: 40 });
 
       const tl = gsap.timeline({
@@ -80,9 +81,9 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
       tl.fromTo(q("[data-fill]"), { scaleY: 0 }, { scaleY: 1, duration: steps }, 0);
       tl.fromTo(q("[data-kanji]"), { yPercent: 0 }, { yPercent: -14, duration: steps }, 0);
 
-      // Tiap pergantian: cover baru naik seperti air mengisi bingkai, teks lama keluar lalu teks baru masuk
+      // Tiap pergantian: cover baru terbuka sebagai riak lingkaran dari bawah jendela, teks lama keluar lalu teks baru masuk
       for (let i = 0; i < steps; i++) {
-        tl.to(covers[i + 1], { clipPath: "inset(0% 0% 0% 0%)", duration: 1, ease: "power2.inOut" }, i)
+        tl.to(covers[i + 1], { clipPath: "circle(125% at 50% 100%)", duration: 1, ease: "power2.inOut" }, i)
           .fromTo(inners[i + 1], { scale: 1.15 }, { scale: 1, duration: 1, ease: "power2.out" }, i)
           .to(inners[i], { yPercent: -8, duration: 1, ease: "power1.in" }, i)
           .to(details[i], { autoAlpha: 0, y: -40, duration: 0.4, ease: "power2.in" }, i)
@@ -156,8 +157,9 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
 
           <div className="mt-6 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] gap-5 md:mt-10 md:gap-10">
             <div className="grid min-h-0 content-center gap-6 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-center lg:gap-14">
-              {/* Tumpukan cover: yang baru menutupi yang lama dari bawah ke atas */}
-              <div className="relative h-[36svh] w-full overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.35)] md:h-[44svh] lg:h-[58svh]">
+              {/* Jendela kapal selam: bingkai kaca tebal; tumpukan cover di dalamnya */}
+              <div className="rounded-[2.25rem] bg-gradient-to-b from-foam/25 via-foam/[0.07] to-foam/[0.03] p-2 shadow-[0_40px_80px_-30px_rgba(0,0,0,0.75),0_0_60px_-20px_rgba(167,216,242,0.35)] md:rounded-[3rem] md:p-3">
+              <div className="relative h-[36svh] w-full overflow-hidden rounded-[1.75rem] md:h-[44svh] md:rounded-[2.35rem] lg:h-[58svh]">
                 {projects.map((project, i) => (
                   <Link
                     key={project.slug}
@@ -173,7 +175,8 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                           project={project}
                           index={i}
                           className="h-full w-full"
-                          sizes="(min-width: 1024px) 640px, 90vw"
+                          // Cover mengisi tinggi jendela (58svh), jadi lebar yang dibutuhkan mengikuti tinggi layar
+                          sizes="(min-width: 1024px) max(640px, 84vh), 90vw"
                           grayscale={false}
                         />
                       </div>
@@ -183,10 +186,13 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                     </span>
                   </Link>
                 ))}
+                <Caustics className="z-10 opacity-40" />
+                <span aria-hidden className="pointer-events-none absolute inset-0 z-10 rounded-[inherit] shadow-[inset_0_0_60px_rgba(3,15,26,0.65)]" />
+              </div>
               </div>
 
               {/* Detail proyek ditumpuk di sel grid yang sama, tingginya mengikuti yang paling panjang */}
-              <div className="grid">
+              <div className="sea-glass grid rounded-[1.75rem] p-5 md:rounded-[2rem] md:p-7">
                 {projects.map((project, i) => {
                   const isPro = i < professional.length;
                   return (
@@ -235,8 +241,8 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
             {/* pb memberi ruang untuk tombol chat lumba-lumba di pojok kanan bawah */}
             <div className="flex min-h-0 flex-col items-center gap-3 pb-16 pt-1 md:pb-20">
               <span className="text-xs tabular-nums tracking-[0.15em] text-primary">{pad(active + 1)}</span>
-              <div className="relative w-[2px] flex-1 rounded-full bg-line">
-                <div data-fill className="absolute inset-0 origin-top scale-y-0 rounded-full bg-primary" />
+              <div className="relative w-[2px] flex-1 rounded-full bg-gradient-to-b from-foam/30 to-foam/5">
+                <div data-fill className="absolute inset-0 origin-top scale-y-0 rounded-full bg-gradient-to-b from-accent/40 to-accent shadow-[0_0_12px_rgba(167,216,242,0.8)]" />
                 {projects.map((project, i) => (
                   <button
                     key={project.slug}

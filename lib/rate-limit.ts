@@ -1,3 +1,4 @@
+import { aiMessages, parseLocale } from "@/lib/ai/language";
 import { getServiceClient } from "@/lib/supabase/server";
 
 export type RateLimitRule = {
@@ -82,7 +83,9 @@ export async function limitAiRequest(request: Request, rule: RateLimitRule): Pro
     ["all", AI_GLOBAL_RULE],
   ]);
   if (result.allowed) return null;
-  return tooManyRequests(result.retryAfter, "SEA AI lagi kebanyakan permintaan. Coba lagi sebentar ya.");
+  // Body baru dibaca (salinannya) kalau ditolak, cukup untuk tahu bahasa halaman
+  const body = await request.clone().json().catch(() => null);
+  return tooManyRequests(result.retryAfter, aiMessages[parseLocale(body?.lang)].busy);
 }
 
 export function tooManyRequests(retryAfter: number, message: string, extra: Record<string, unknown> = {}): Response {

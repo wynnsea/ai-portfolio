@@ -8,9 +8,6 @@ import { useI18n } from "@/components/providers/i18n-provider";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 
-// Urutan grup mengikuti urutan pertama kali muncul di SAMPLE_JOBS
-const groups = [...new Set(SAMPLE_JOBS.map((j) => j.group))];
-
 /** Tombol "Pakai contoh lowongan" + popup untuk memilih salah satu contoh. */
 export function SampleJobPicker({
   onPick,
@@ -22,7 +19,10 @@ export function SampleJobPicker({
   children?: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  const jobs = SAMPLE_JOBS[lang];
+  // Urutan grup mengikuti urutan pertama kali muncul di daftar contoh
+  const groups = [...new Set(jobs.map((j) => j.group))];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [mobile, setMobile] = useState(false);
@@ -109,7 +109,7 @@ export function SampleJobPicker({
                   <div key={group} className="py-1">
                     <p className="px-3 pb-1 pt-2 text-[10px] uppercase tracking-[0.2em] text-secondary">{group}</p>
                     <ul>
-                      {SAMPLE_JOBS.filter((j) => j.group === group).map((job) => (
+                      {jobs.filter((j) => j.group === group).map((job) => (
                         <li key={job.id}>
                           <button
                             type="button"

@@ -1,17 +1,17 @@
 import type { Certification } from "@/lib/certifications";
 import { Parallax } from "@/components/motion/parallax";
 import { CertRow } from "@/components/certifications/cert-card";
-import { Wave } from "@/components/wave";
 import { CertificationsHeader } from "@/components/section-headers";
 import { EmptyState } from "@/components/empty-state";
 import { getDictionary, type Locale } from "@/lib/i18n";
 
-export function CertificationsSection({ certifications, lang = "id" }: { certifications: Certification[]; lang?: Locale }) {
+export function CertificationsSection({ certifications: rows, lang = "id" }: { certifications: Certification[]; lang?: Locale }) {
   const t = getDictionary(lang).certifications;
+  // Nilai kategori di database dipakai filter admin, jadi hanya tampilannya yang mengikuti bahasa halaman
+  const certifications = rows.map((c) => ({ ...c, category: t.categories[c.category] ?? c.category }));
   return (
     // overflow-clip (bukan overflow-hidden) supaya header di kolom kiri bisa sticky
-    <section id="certifications" className="relative overflow-clip bg-white py-28 md:py-40">
-      <Wave from="tertiary" />
+    <section id="certifications" className="sea-ink relative overflow-clip py-28 md:py-40">
       {/* Kanji 資格 ("kualifikasi") di latar belakang */}
       <Parallax
         offset={200}
@@ -39,7 +39,7 @@ export function CertificationsSection({ certifications, lang = "id" }: { certifi
           {certifications.length === 0 ? (
             <EmptyState kanji="資" title={t.empty} />
           ) : (
-            <ol>
+            <ol className="space-y-5">
               {certifications.map((cert, i) => (
                 <CertRow key={cert.title} cert={cert} index={i} />
               ))}

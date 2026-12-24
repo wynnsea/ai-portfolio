@@ -6,14 +6,16 @@ import { ProjectCover } from "@/components/projects/project-cover";
 import { useI18n } from "@/components/providers/i18n-provider";
 
 export function ProjectStageChip({ stage }: { stage: Project["stage"] }) {
+  // `stage` = nilai database (menentukan warna); teksnya dari kamus
+  const label = useI18n().t.projects.stage[stage];
   const isLive = stage === "Live";
   const tone = isLive
-    ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
+    ? "bg-emerald-400/15 text-emerald-200 ring-emerald-300/30"
     : "bg-tertiary text-secondary ring-line";
   return (
     <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-[11px] font-medium ring-1 ${tone}`}>
-      <span aria-hidden className={`size-1.5 rounded-full ${isLive ? "bg-emerald-500" : "bg-secondary/60"}`} />
-      {stage}
+      <span aria-hidden className={`size-1.5 rounded-full ${isLive ? "bg-emerald-300 shadow-[0_0_8px_1px] shadow-emerald-300/70" : "bg-secondary/60"}`} />
+      {label}
     </span>
   );
 }
@@ -44,7 +46,7 @@ export function HorizontalProjectCard({
         href={href(`/projects/${project.slug}`)}
         className={`group block transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${rotateClass}`}
       >
-        <div className="relative max-h-[42svh] overflow-hidden shadow-[0_30px_60px_-30px_rgba(42,86,119,0.35)]">
+        <div className="relative max-h-[42svh] overflow-hidden rounded-[1.75rem] ring-1 ring-foam/20 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.7)]">
           <div className="transition-transform duration-[1200ms] ease-expo group-hover:scale-[1.05]">
             <ProjectCover
               project={project}

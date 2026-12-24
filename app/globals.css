@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Varian `night:` / `day:` mengikuti mode laut (<html data-sea>, lihat components/ocean/sea-mode.ts) */
+@custom-variant night (&:where([data-sea="night"] *));
+@custom-variant day (&:where([data-sea="day"] *));
+
 /* Palet nuansa laut (SEA di WYNNSEA) */
 @theme {
   --color-primary: #2a5677; /* biru laut lembut: teks utama & section biru */
@@ -8,6 +12,13 @@
   --color-accent: #a7d8f2; /* biru soft cerah: aksen & highlight (bukan untuk teks di atas putih) */
   --color-white: #ffffff;
   --color-line: #d6e8f2;
+  /* Laut (adegan WebGL): latar paling gelap, kaca panel melayang, cahaya lentera, dan putih asli di dalam .sea-ink */
+  --color-abyss: #050d16;
+  --color-deep: #0d2a40;
+  --color-lagoon: #1d6a96; /* air yang masih terkena cahaya: lapis air di atas foto, titik status */
+  --color-lantern: #ffb067;
+  --color-buoy: #ff4d42; /* pelampung merah: titik "ketemu" di sonar Job Match */
+  --color-foam: #ffffff;
 
   /* Palet admin: biru soft (terpisah dari palet website) */
   --color-ad: #4f86f7; /* biru utama */
@@ -88,29 +99,6 @@ body {
   --wave-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0 L0 50.0 L16 51.9 L32 53.9 L48 55.7 L64 57.4 L80 59.0 L96 60.4 L112 61.6 L128 62.6 L144 63.3 L160 63.8 L176 64.0 L192 63.9 L208 63.6 L224 63.0 L240 62.1 L256 61.0 L272 59.7 L288 58.2 L304 56.6 L320 54.8 L336 52.9 L352 51.0 L368 49.0 L384 47.1 L400 45.2 L416 43.4 L432 41.8 L448 40.3 L464 39.0 L480 37.9 L496 37.0 L512 36.4 L528 36.1 L544 36.0 L560 36.2 L576 36.7 L592 37.4 L608 38.4 L624 39.6 L640 41.0 L656 42.6 L672 44.3 L688 46.1 L704 48.1 L720 50.0 L736 51.9 L752 53.9 L768 55.7 L784 57.4 L800 59.0 L816 60.4 L832 61.6 L848 62.6 L864 63.3 L880 63.8 L896 64.0 L912 63.9 L928 63.6 L944 63.0 L960 62.1 L976 61.0 L992 59.7 L1008 58.2 L1024 56.6 L1040 54.8 L1056 52.9 L1072 51.0 L1088 49.0 L1104 47.1 L1120 45.2 L1136 43.4 L1152 41.8 L1168 40.3 L1184 39.0 L1200 37.9 L1216 37.0 L1232 36.4 L1248 36.1 L1264 36.0 L1280 36.2 L1296 36.7 L1312 37.4 L1328 38.4 L1344 39.6 L1360 41.0 L1376 42.6 L1392 44.3 L1408 46.1 L1424 48.1 L1440 50.0 L1440 0 Z'/%3E%3C/svg%3E");
   -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6rem + 1px) no-repeat, var(--wave-mask) bottom / 1440px 6rem repeat-x;
   mask: linear-gradient(#000 0 0) top / 100% calc(100% - 6rem + 1px) no-repeat, var(--wave-mask) bottom / 1440px 6rem repeat-x;
-}
-
-/* Liquid glass: kaca bening yang memburamkan isi halaman di belakangnya (tombol SEA AI) */
-.liquid-glass {
-  /* cukup putih agar logo tetap kontras di atas section gelap (footer), tapi tetap tembus pandang */
-  background: linear-gradient(145deg, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0.4));
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
-  backdrop-filter: blur(16px) saturate(180%);
-  border: 1px solid rgb(255 255 255 / 0.6);
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.9),
-    inset 0 -3px 8px rgb(42 86 119 / 0.12),
-    0 14px 32px -12px rgb(42 86 119 / 0.45);
-}
-
-/* Kilau cahaya di sisi atas kaca */
-.liquid-glass::before {
-  content: "";
-  position: absolute;
-  inset: 1px;
-  border-radius: inherit;
-  background: radial-gradient(120% 70% at 30% 0%, rgb(255 255 255 / 0.7), transparent 60%);
-  pointer-events: none;
 }
 
 /* ===== Admin: liquid glass ===== */
@@ -205,7 +193,7 @@ html[lang="ja"] body:has([data-site]) {
   font-family: var(--font-serif), var(--font-jp);
   line-break: strict;
 }
-html[lang="ja"] body:has([data-site]) :is(h1, h2) {
+html[lang="ja"] body:has([data-site]) :is(h1, h2, .font-display) {
   font-family: var(--font-display), var(--font-jp);
 }
 html[lang="ja"] body:has([data-site]) h3 {
@@ -230,4 +218,374 @@ body:has([data-site]) :is(code, pre, kbd) {
 .split-line-mask {
   padding-block: 0.12em 0.2em;
   margin-block: -0.12em -0.2em;
+}
+
+/* ===== Dunia laut semua halaman publik (components/ocean) ===== */
+
+/*
+ * Latar cadangan sebelum/tanpa WebGL. Warnanya diukur dari adegan 3D supaya kanvas menyala tanpa lompatan warna;
+ * kalau warna langit atau air di ocean-shader.ts berubah, ukur ulang.
+ */
+.ocean-fallback {
+  background: linear-gradient(180deg, #2f3c4b 0%, #384351 32%, #454754 47%, #675c63 64%, #554d57 71%, #3a3c46 82%, #2a2e37 100%);
+}
+[data-sea="day"] .ocean-fallback {
+  background: linear-gradient(180deg, #5f84a9 0%, #668eb0 32%, #6a95b2 57%, #6d98b4 64%, #628ca9 72%, #476b87 82%, #385770 100%);
+}
+/* Layar tegak: cakrawala lebih tinggi (HERO_PITCH_TALL di ocean-scene.ts) */
+@media (max-aspect-ratio: 4/5) {
+  .ocean-fallback {
+    background: linear-gradient(180deg, #2f3c4b 0%, #384351 20%, #454754 32%, #675c63 43%, #4a4650 50%, #343842 62%, #2a2e37 100%);
+  }
+  [data-sea="day"] .ocean-fallback {
+    background: linear-gradient(180deg, #5f84a9 0%, #668eb0 20%, #6a95b2 36%, #6d98b4 43%, #587f9b 50%, #40647f 62%, #345069 100%);
+  }
+}
+/* Halaman lain mulai di dalam air: makin dalam (--dive 0..1), makin gelap */
+.ocean-fallback[data-under] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #010814 calc(var(--dive) * 100%), #112b3d),
+    color-mix(in srgb, #01040a calc(var(--dive) * 100%), #0f2331)
+  );
+}
+[data-sea="day"] .ocean-fallback[data-under] {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, #000716 calc(var(--dive) * 100%), #226380),
+    color-mix(in srgb, #00030c calc(var(--dive) * 100%), #1a4a60)
+  );
+}
+.ocean-canvas {
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-expo);
+}
+.ocean-canvas[data-ready="1"] {
+  opacity: 1;
+}
+.ocean-canvas[data-lost="1"] {
+  opacity: 0;
+}
+
+/* Overscroll (iOS/trackpad) dan warna bilah browser mengikuti laut, bukan putih */
+html:has([data-ocean]),
+html:has([data-ocean]) body {
+  background: var(--color-abyss);
+}
+html[data-sea="day"]:has([data-ocean]),
+html[data-sea="day"]:has([data-ocean]) body {
+  background: #123f5c;
+}
+/* Isian otomatis browser & kursor teks ikut gelap */
+body:has([data-ocean]) :is(input, textarea, select) {
+  color-scheme: dark;
+}
+
+/*
+ * Semua halaman berada langsung di atas laut. `sea-ink` membalik palet lewat variabel token, jadi kelas
+ * yang sudah ada tetap dipakai apa adanya:
+ *   text-primary → teks terang, bg-white → kaca gelap, bg-tertiary → lapis tipis terang,
+ *   tombol bg-primary + text-white → tombol terang bertulisan gelap.
+ * Bagian yang harus tetap berpalet terang (teks di atas foto, kartu bergaya kertas) diberi `sea-keep`.
+ */
+.sea-ink {
+  --color-primary: #eef6fb;
+  --color-secondary: #9db9cc;
+  --color-white: rgb(11 28 42 / 0.84);
+  --color-tertiary: rgb(255 255 255 / 0.07);
+  --color-line: rgb(255 255 255 / 0.14);
+  color: var(--color-primary);
+}
+/* Siang: air di belakang teks lebih terang, jadi teks pendukung ikut lebih terang */
+[data-sea="day"] .sea-ink {
+  --color-secondary: #c2d8e5;
+}
+.sea-ink .sea-keep {
+  --color-primary: #2a5677;
+  --color-secondary: #4d7087;
+  --color-white: #ffffff;
+  --color-tertiary: #eaf4fa;
+  --color-line: #d6e8f2;
+}
+
+/* Ubur-ubur, ikan, atau kilau plankton bisa lewat tepat di belakang tulisan. Bayangan gelap ini menjaga teks pendukung
+   tetap terbaca saat itu terjadi, dan tidak terlihat di air yang gelap. */
+.sea-ink .text-secondary {
+  text-shadow:
+    0 0 2px rgb(4 13 24 / 0.9),
+    0 0 6px rgb(4 13 24 / 0.9),
+    0 0 14px rgb(4 13 24 / 0.8);
+}
+.sea-ink .sea-keep .text-secondary {
+  text-shadow: none;
+}
+
+/*
+ * Efek air bersama (components/ocean/sea-fx.tsx). Semua digerakkan lewat transform supaya cukup dikomposit GPU,
+ * dan berhenti saat prefers-reduced-motion.
+ */
+
+/* Kaustik: jaring cahaya yang bergeser pelan. Pola = feTurbulence (tile mulus) yang hanya pita tengahnya dibuat
+   terang, dirasterisasi sekali oleh browser lalu digeser sejauh satu tile (loop tanpa sambungan). */
+.caustics {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+}
+.caustics::before,
+.caustics::after {
+  content: "";
+  position: absolute;
+  inset: -360px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='360'%3E%3Cfilter id='c' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.014' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.75 0 0 0 0 0.9 0 0 0 0 1 1 0 0 0 0'/%3E%3CfeComponentTransfer%3E%3CfeFuncA type='table' tableValues='0 0 0 0 0.05 0.9 0.05 0 0 0 0'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='360' height='360' filter='url(%23c)'/%3E%3C/svg%3E");
+  background-size: 360px 360px;
+  opacity: 0.32;
+  animation: caustic-drift 22s linear infinite;
+  will-change: transform;
+}
+.caustics::after {
+  background-size: 260px 260px;
+  opacity: 0.22;
+  animation-duration: 31s;
+  animation-direction: reverse;
+}
+@keyframes caustic-drift {
+  to {
+    transform: translate3d(360px, 360px, 0);
+  }
+}
+
+/* Gelembung naik: posisi, ukuran, durasi lewat variabel CSS per elemen */
+.sea-bubble {
+  position: absolute;
+  bottom: -12px;
+  left: var(--x);
+  width: var(--s);
+  height: var(--s);
+  border-radius: 9999px;
+  border: 1px solid rgb(255 255 255 / 0.32);
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.55), transparent 42%);
+  animation: bubble-rise var(--d) linear var(--delay) infinite;
+  opacity: 0;
+}
+@keyframes bubble-rise {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(var(--sway), calc(var(--h) * -0.5), 0);
+  }
+  100% {
+    transform: translate3d(0, calc(var(--h) * -1), 0);
+    opacity: 0;
+  }
+}
+
+/* Kaca laut: panel gelap tembus pandang dengan tepi atas terang (cahaya dari permukaan) */
+.sea-glass {
+  background: linear-gradient(180deg, rgb(20 52 76 / 0.62), rgb(6 18 30 / 0.78));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 30px 60px -30px rgb(0 0 0 / 0.7);
+}
+
+/* Lembar baca artikel: lebih pekat dari sea-glass supaya teks panjang tidak bersaing dengan penghuni laut */
+.sea-sheet {
+  background: linear-gradient(180deg, rgb(10 33 51 / 0.84), rgb(4 14 25 / 0.92));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.06),
+    0 40px 90px -40px rgb(0 0 0 / 0.8);
+}
+
+/* Garis air: pengganti garis lurus pemisah, bergeser pelan dan memudar di kedua ujung */
+.tide {
+  position: relative;
+  display: block;
+  height: 14px;
+  overflow: hidden;
+  opacity: 0.55;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.tide::before {
+  content: "";
+  position: absolute;
+  inset: 0 -120px 0 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='14'%3E%3Cpath d='M0 7Q15 1 30 7T60 7T90 7T120 7' fill='none' stroke='%23a7d8f2' stroke-width='1.3'/%3E%3C/svg%3E") 0 0 / 120px 14px repeat-x;
+  animation: tide-drift 11s linear infinite;
+}
+@keyframes tide-drift {
+  to {
+    transform: translate3d(-120px, 0, 0);
+  }
+}
+
+/* Gelembung udara: tengah bening, tepi terang, kilau tajam di kiri atas, sabit pantulan di kanan bawah. Ukuran bebas. */
+.air-bubble {
+  border-radius: 9999px;
+  background:
+    radial-gradient(13% 7% at 31% 16%, rgb(255 255 255 / 0.85), rgb(255 255 255 / 0.25) 60%, transparent),
+    radial-gradient(3.5% 3.5% at 20% 29%, rgb(255 255 255 / 0.6), transparent),
+    radial-gradient(circle at 43% 41%, transparent 57%, rgb(167 216 242 / 0.34) 65%, transparent 71%),
+    radial-gradient(circle, rgb(8 28 44 / 0.4) 48%, rgb(74 142 186 / 0.2) 63%, rgb(190 228 250 / 0.5) 71%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    0 30px 60px -30px rgb(0 0 0 / 0.75);
+}
+/* Mutiara: kilau di kiri atas, biru laut di tepi (sertifikasi) */
+.pearl {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 28%, #fff, #a7d8f2 40%, #3b7ca6 75%, #123a57);
+}
+
+/* Layar sonar Job Match: terang di tengah, gelap ke tepi */
+.sonar-screen {
+  background: radial-gradient(circle at 50% 50%, #12415e, #0a2438 55%, var(--color-abyss));
+}
+
+/* Bulan/matahari CSS: hanya tampil kalau adegan 3D tidak tersedia (hero.tsx) */
+.sky-orb {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, #fff, #cfe0f5 60%, #93acd0);
+}
+[data-sea="day"] .sky-orb {
+  background: radial-gradient(circle at 40% 35%, #fff, #ffe8b0 55%, #ffc56e);
+}
+
+/* Penanda daftar: gelembung kecil */
+.bead {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  border: 1px solid rgb(167 216 242 / 0.65);
+  background: radial-gradient(circle at 34% 30%, rgb(255 255 255 / 0.75), transparent 46%);
+}
+
+/* Tali penyelam berpilin (components/ocean/dive-line.tsx) */
+.dive-rope {
+  background: repeating-linear-gradient(-32deg, rgb(255 255 255 / 0.34) 0 2px, rgb(255 255 255 / 0.1) 2px 5px);
+}
+
+/*
+ * Peta laut: garis kontur & angka kedalaman, latar cover kanji untuk konten tanpa gambar (project-cover.tsx).
+ * sea-chart.svg bisa disambung ke segala arah (tile 900 px).
+ */
+.sea-chart {
+  background-image: url("/images/sea-chart.svg"), var(--chart);
+  background-size:
+    900px 900px,
+    cover;
+}
+.sea-chart[data-tone="dark"] {
+  --chart: radial-gradient(130% 110% at 78% 0%, #1a4a69, #0a2437 52%, #050f1a);
+}
+.sea-chart[data-tone="mid"] {
+  --chart: radial-gradient(130% 110% at 20% 0%, #2f7396, #164562 52%, #0a2336);
+}
+.sea-chart[data-tone="light"] {
+  --chart: radial-gradient(130% 110% at 70% 0%, #62acca, #2b7396 48%, #164a68);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caustics::before,
+  .caustics::after,
+  .tide::before,
+  .sea-bubble {
+    animation: none;
+  }
+  .sea-bubble {
+    display: none;
+  }
+}
+
+/* Mengapung pelan (chip skill, pelampung kanji). Delay & durasi diatur per elemen lewat style. */
+@keyframes sea-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -7px, 0);
+  }
+}
+.sea-float {
+  animation: sea-float 6s ease-in-out infinite;
+}
+
+/* Sapuan sonar CSS (panel Tantangan di detail proyek). Garis terang di depan arah putar, ekornya di belakang. */
+@keyframes sonar-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sonar-sweep {
+  background: conic-gradient(from 0deg, rgb(167 216 242 / 0) 290deg, rgb(167 216 242 / 0.28));
+  animation: sonar-sweep 5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sea-float,
+  .sonar-sweep {
+    animation: none;
+  }
+}
+
+/* Ubur-ubur SVG (components/ocean/sea-jelly.tsx, dipakai kalau browser tanpa WebGL): lonceng berdenyut, ekor terseret */
+.jelly-bell {
+  transform-origin: 50px 28px;
+  animation: jelly-pulse 2.8s ease-in-out infinite;
+}
+.jelly-tail {
+  transform-origin: 50px 50px;
+  animation: jelly-trail 2.8s ease-in-out 0.2s infinite;
+}
+.jelly-arms {
+  animation-delay: 0.45s;
+}
+@keyframes jelly-pulse {
+  30% {
+    transform: scale(0.9, 1.08);
+  }
+  60% {
+    transform: scale(1.05, 0.95);
+  }
+}
+@keyframes jelly-trail {
+  30% {
+    transform: scale(0.92, 1.07);
+  }
+  65% {
+    transform: scale(1.06, 0.95);
+  }
+}
+
+/* Panel melayang di atas halaman (chat SEA AI, pencarian, menu HP, dropdown bahasa, popup foto): kaca laut dalam,
+   sama di mode malam maupun siang */
+.sea-panel {
+  background:
+    radial-gradient(120% 60% at 100% 0%, rgb(94 166 224 / 0.22), transparent 60%),
+    linear-gradient(180deg, rgb(13 42 64 / 0.95), rgb(4 13 24 / 0.98));
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    0 0 0 1px rgb(167 216 242 / 0.18),
+    0 40px 80px -30px rgb(0 0 0 / 0.75);
+}
+@media (prefers-reduced-motion: reduce) {
+  .jelly-bell,
+  .jelly-tail {
+    animation: none;
+  }
 }

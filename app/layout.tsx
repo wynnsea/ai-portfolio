@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Instrument_Serif, Inter_Tight, Lora, Young_Serif } from "next/font/google";
 import { site } from "@/lib/site";
 import { siteUrl } from "@/lib/site-url";
+import { defaultLocale, fmt, getDictionary, localeMeta } from "@/lib/i18n";
 import "./globals.css";
 
 // Alternatif gratis yang mirip Aeonik (neo-grotesk, bersih & modern).
@@ -36,6 +37,9 @@ const lora = Lora({
 });
 
 const seoName = "Wayan Deva Adhisthanaya";
+// Bahasa default situs; halaman per bahasa menimpanya di app/(site)/[lang]/layout.tsx
+const meta = getDictionary(defaultLocale).meta;
+const ogDescription = fmt(meta.ogDescription, { seoName, brand: site.brand });
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -50,7 +54,7 @@ export const metadata: Metadata = {
     default: site.brand,
     template: `%s | ${site.brand}`,
   },
-  description: `${seoName}, dikenal juga dengan nama ${site.brand}. Portfolio resmi dan profil profesional Wayan Deva Adhisthanaya.`,
+  description: fmt(meta.description, { seoName, brand: site.brand }),
   applicationName: site.brand,
   keywords: [
     seoName,
@@ -67,17 +71,17 @@ export const metadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
-    locale: "id_ID",
+    locale: localeMeta[defaultLocale].og,
     siteName: site.brand,
     title: `${seoName} (${site.brand}) | ${site.role}`,
-    description: `${seoName}, dikenal juga dengan nama ${site.brand}. Portfolio resmi dan profil profesional.`,
+    description: ogDescription,
     url: "/",
     images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: `${site.name} — ${site.role}` }],
   },
   twitter: {
     card: "summary_large_image",
     title: `${seoName} (${site.brand}) | ${site.role}`,
-    description: `${seoName}, dikenal juga dengan nama ${site.brand}. Portfolio resmi dan profil profesional.`,
+    description: ogDescription,
     images: ["/opengraph-image"],
   },
   robots: {

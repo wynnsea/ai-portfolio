@@ -3,6 +3,9 @@
 import { projects } from "@/lib/projects";
 import { certifications } from "@/lib/certifications";
 
+/** Warna bilah browser di HP, mengikuti mode laut: malam = --color-abyss, siang = biru air (sama dengan latar html di globals.css) */
+export const seaThemeColor = { night: "#050d16", day: "#123f5c" };
+
 export const site = {
   brand: "Wynnsea",
   name: "Wayan",
@@ -24,8 +27,6 @@ export const site = {
   email: "wayaandeva123@gmail.com",
   // Ganti dengan foto kamu, misalnya "/images/profile.jpg"
   photo: "/images/wyn.jpg",
-  // Potret hero: foto low-angle hitam-putih tanpa latar (langit dihapus), lebih santai dari foto formal
-  heroPhoto: "/images/hero-portrait-casual.webp",
   // File CV: taruh PDF di public/cv/ lalu isi path-nya, mis. "/cv/CV-Wayan.pdf".
   // Selama kosong, tombol Download CV tidak ditampilkan.
   cv: "",
@@ -33,7 +34,7 @@ export const site = {
     // Dihitung otomatis dari data, jadi selalu sesuai dengan yang ditampilkan
     { value: String(projects.length), label: "Proyek" },
     { value: String(certifications.length), label: "Sertifikasi" },
-    { value: "3", label: "Tahun ngulik" },
+    { value: "3", label: "Tahun belajar" },
   ],
   nav: [
     // Urutan sama dengan urutan section di beranda
@@ -72,8 +73,8 @@ export const site = {
 
 export const about = {
   story: [
-    "Haii, saya Wayan! Junior AI engineer lulusan D3 Teknologi Informasi Politeknik Takumi. Saya bukan tipe yang bikin model AI dari nol. Yang saya suka itu integrasinya: ambil model yang udah keren, terus dirakit jadi produk yang beneran nyelesain masalah.",
-    "Sehari-hari saya main di area pertemuan AI dan software. Nyambungin API LLM, bikin pipeline RAG, ngatur prompt biar output-nya rapi dan konsisten, terus dibungkus jadi web yang cepet dan enak dipakai. Sebelum masuk dunia AI, saya sempet jadi IT Coordinator, dan dari situ saya belajar satu hal penting: sistem sebagus apa pun gak ada artinya kalau penggunanya bingung. Di luar ngoding, saya suka banget sama budaya Jepang, dan prinsip 改善 (kaizen) jadi pegangan saya buat terus improve sedikit demi sedikit.",
+    "Halo, saya Wayan, Junior AI Engineer lulusan D3 Teknologi Informasi Politeknik Takumi. Fokus saya adalah integrasi: memanfaatkan model AI yang sudah teruji untuk membangun produk yang menyelesaikan masalah nyata, bukan melatih model dari nol.",
+    "Sehari-hari saya menghubungkan AI dengan perangkat lunak: mengintegrasikan API LLM, membangun pipeline RAG, merancang prompt agar hasilnya konsisten, lalu mengemasnya menjadi aplikasi web dan mobile yang cepat dan nyaman digunakan. Sebelumnya saya bekerja sebagai IT Coordinator, dan dari situ saya belajar bahwa sistem yang baik harus mudah dipahami penggunanya. Di luar pekerjaan, saya mendalami budaya Jepang, dan prinsip 改善 (kaizen) menjadi pegangan saya untuk terus berkembang sedikit demi sedikit.",
   ],
   education: {
     school: "Politeknik Takumi",
@@ -98,7 +99,7 @@ export const about = {
   interests: [
     { jp: "日本語", label: "Belajar bahasa Jepang" },
     { jp: "文化", label: "Budaya Jepang" },
-    { jp: "改善", label: "Mindset kaizen" },
-    { jp: "連携", label: "Nyambungin AI ke produk" },
+    { jp: "改善", label: "Prinsip kaizen" },
+    { jp: "連携", label: "Integrasi AI ke produk" },
   ],
 } as const;

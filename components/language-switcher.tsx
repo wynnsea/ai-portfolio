@@ -68,7 +68,7 @@ export function LanguageSwitcher({
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: placement === "up" ? 6 : -6, scale: 0.97 }}
           transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-          className={`absolute z-10 min-w-44 overflow-hidden rounded-2xl bg-white p-1.5 shadow-[0_20px_40px_-20px_rgba(42,86,119,0.5)] ring-1 ring-line ${
+          className={`absolute z-10 min-w-44 overflow-hidden rounded-2xl sea-panel p-1.5 ${
             placement === "up" ? "bottom-12 left-0 origin-bottom-left" : "right-0 top-12 origin-top-right"
           }`}
         >

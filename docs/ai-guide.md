@@ -16,18 +16,21 @@ Portfolio pribadi Wynnsea di **wynnsea.my.id**, sekaligus "pelabuhan" (港) untu
 | Portfolio & SEA AI | wynnsea.my.id | `~/Documents/project/ai-portfolio` (repo ini) | Profil, proyek, blog, chatbot SEA AI, Job Match |
 | Panel admin | admin subdomain (`ADMIN_HOST`) | repo ini, `app/admin` | CRUD konten + Shop (Template, Pesanan) |
 | Wynnsea Templates | templates.wynnsea.my.id | `~/Documents/project/wynnsea-template` | Toko template, berbagi database Supabase dengan repo ini |
-| Synseafy | music.wynnsea.my.id | terpisah | Pemutar musik |
-| Photobooth | photobooth.wynnsea.my.id | terpisah | Photobooth di browser |
+| Delphin AI | delphin.wynnsea.my.id | `~/Documents/project/delphin-ai-chat` | Asisten AI. Tamu hanya memakai model dasar; model lain dan kirim gambar butuh login (akun lewat undangan) |
+| Photobooth | photobooth.wynnsea.my.id | `~/Documents/project/photobooth` | Photobooth di browser |
+| Photo Template | phototemplate.wynnsea.my.id | `~/Documents/project/phototemplate` | Studio template foto |
+| Synseafy | music.wynnsea.my.id | `~/Documents/project/synseafy` | Pemutar musik. **Tidak lagi ditampilkan** di section Ekosistem; hanya dipakai fitur musik SEA AI |
 | Aplikasi Flutter | – | `~/Documents/flutter-project` | Ditampilkan sebagai **Proyek**, bukan sebagai produk ekosistem |
 
 Catatan penting:
 - WynnDiff adalah service di balik UI aplikasi Wynnsea Agent, bukan produk tersendiri. Jangan tampilkan sebagai produk ekosistem.
+- Urutan di section Ekosistem (keputusan user): Delphin AI, Photobooth, Photo Template, Wynnsea Templates.
 - Migrasi SQL untuk **kedua** repo (portfolio dan toko) disimpan di `supabase/migrations/` repo ini.
 
 ## 2. Stack dan aturan wajib
 
 - **Next.js 16** (versi baru dengan breaking changes). Sebelum menulis kode Next, baca panduan terkait di `node_modules/next/dist/docs/`. Jangan mengandalkan ingatan soal API Next.
-  - `cacheComponents: true` dan `partialPrefetching` aktif di `next.config.ts`. Data publik di-cache dengan `'use cache'` + `cacheLife` (lihat `lib/public-api.ts`).
+  - `cacheComponents: true` dan `partialPrefetching` aktif di `next.config.ts`. Data publik di-cache di server lewat `'use cache'` + `cacheLife` + `cacheTag` di `lib/public-api-cached.ts` (`lib/public-api.ts` tetap murni karena di-import dinamis oleh komponen client).
   - Routing subdomain admin ada di `proxy.ts` (pengganti `middleware.ts`).
   - Halaman publik ada di route group `app/(site)`.
 - **React 19**, **TypeScript** strict, **Tailwind CSS v4** (token di `@theme` dalam `app/globals.css`, tidak ada `tailwind.config`).
@@ -36,6 +39,8 @@ Catatan penting:
 - **Animasi**: `motion` (`motion/react`) dan `lenis` (smooth scroll).
   - **GSAP + ScrollTrigger** (`gsap`, `@gsap/react`) khusus untuk scroll pinning, misalnya section Proyek di `components/projects/projects-pinned.tsx`. Pakai `useGSAP` dengan `scope`, sambungkan Lenis lewat `lenis.on("scroll", ScrollTrigger.update)`, dan sediakan versi tanpa pin untuk `prefers-reduced-motion`. Animasi masuk/hover tetap pakai `motion`.
 - Validasi input: `zod`. Ikon: `lucide-react`.
+- **three.js** hanya untuk laut 3D (`components/ocean/`), dipasang sekali di `SiteChrome` untuk semua halaman publik dan
+  dimuat dengan `import()` dinamis. Jangan mengimpornya secara statis dari komponen halaman.
 - Jangan menambah dependency tanpa alasan kuat. Kalau perlu, sebutkan alasannya ke user.
 
 Perintah:
@@ -54,18 +59,21 @@ npm run build    # wajib lolos sebelum dianggap selesai
 ```
 app/
   (site)/[lang]/       halaman publik per bahasa: /, /blog/[slug], /projects/[slug], /activities (galeri), /activities/[slug]
-                       (Indonesia tanpa prefix, /en, /ja; lihat bagian 7a)
+                       (Inggris tanpa prefix, /id, /ja; lihat bagian 7a)
   admin/(auth|panel)/  panel admin: login, dashboard, proyek, sertifikasi, kegiatan, artikel,
                        agen-blog, pesan, pengaturan, bantuan, shop/template, shop/pesanan
   api/                 contact, explain, job-match, search, sea, tldr, visit,
                        admin/blog-agent, cron/blog-agent
-  globals.css          token desain (@theme), font, utilitas (text-outline, wave, dll.)
+  globals.css          token desain (@theme), font, utilitas (text-outline, kelas laut, dll.)
 components/
   *-section.tsx        satu file per section homepage
-  motion/              Reveal, Parallax, ParallaxMedia
+  motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced
   providers/           smooth scroll (Lenis), intro/preloader, scroll manager, site settings
   admin/               shell, crud-page (generik), resources (konfigurasi tiap menu), ui
-  wave.tsx, wave-dolphin.tsx, water-cursor.tsx, preloader.tsx, dolphin-mascot.tsx
+  ocean/               laut 3D semua halaman publik (three.js) dan komponen bertema laut, lihat bagian 5
+  detail-parts.tsx     bagian bersama halaman detail: DetailNav, MetaPanel, SectionLabel, NextDive
+  not-found-content.tsx, water-cursor.tsx, preloader.tsx
+  wave.tsx, wave-dolphin.tsx, dolphin-mascot.tsx   sudah tidak dipakai (sisa tampilan lama)
 lib/
   site.ts              data statis situs + menu navbar
   ecosystem.ts         daftar produk section Ekosistem
@@ -122,11 +130,18 @@ Kunci tanpa awalan `NEXT_PUBLIC_` tidak boleh dipakai di komponen client.
 | `secondary` | #4d7087 | teks pendukung, label |
 | `tertiary` | #eaf4fa | latar section bergantian |
 | `accent` | #a7d8f2 | aksen dan highlight. **Bukan untuk teks di atas putih** |
+| `abyss` | #050d16 | laut malam: preloader mode malam, latar overscroll, teks di atas tombol putih |
+| `deep` | #0d2a40 | air dalam: gradasi panel dan bingkai kaca |
+| `lagoon` | #1d6a96 | air yang masih terkena cahaya: rona di atas foto, titik status |
+| `lantern` | #ffb067 | cahaya lentera: aksen hangat kecil (dock, tali penyelam, footer) |
+| `buoy` | #ff4d42 | pelampung merah: **hanya** titik "ketemu" di sonar Job Match |
 | `line` | #d6e8f2 | garis, border, ring |
 | `white` | #ffffff | latar section bergantian |
+| `foam` | #ffffff | putih asli di dalam `.sea-ink` (tempat `white` ditimpa) |
 
 Jangan memakai warna hex langsung atau palet Tailwind lain (`blue-500`, `gray-*`) di situs publik. Pengecualian yang sudah ada: chip status "Live" memakai `emerald`.
-Bayangan kartu memakai warna primary: `shadow-[0_24px_60px_-30px_rgba(42,86,119,0.45)]`.
+Di atas laut (`.sea-ink`) nilai token berubah: `primary` jadi teks terang, `white` jadi kaca gelap, dan `secondary` lebih terang
+lagi di mode siang karena airnya lebih cerah. Bayangan di atas laut memakai hitam atau `abyss`, bukan warna primary.
 
 ### Tipografi
 
@@ -146,7 +161,58 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
 - Tiap section punya **satu kanji besar outline** di latar (kelas `text-outline font-jp`) yang bergerak pelan lewat `Parallax`. Kanji dipilih sesuai makna section, dan maknanya ditulis di komentar, misalnya `{/* Kanji 作品 ("karya") di latar belakang */}`.
 - Kanji yang sudah dipakai: 作品 karya, 資格 kualifikasi, 活動 kegiatan, 書 menulis, 適合 cocok, 海 laut (Ekosistem). Jangan memakai ulang kanji yang sama untuk section baru.
 - Proyek dan produk punya field `kanji` sendiri untuk dekorasi kartu.
-- Transisi antar section memakai `<Wave from="..."/>`, dengan `from` = warna section **sebelumnya** (`white` | `tertiary` | `primary`). Lumba-lumba hanya muncul saat `from="white"`.
+- **Semua halaman publik berada di dalam satu laut.** `SeaBackdrop` (dipasang di `SiteChrome`) menggambar laut 3D di belakang
+  halaman dan tidak dimuat ulang saat pindah halaman: kamera "berenang" ke kedalaman halaman berikutnya (`travelTo`).
+  Homepage mulai di atas air lalu menyelam sampai dasar laut di footer. Halaman lain langsung di dalam air dan berakhir di
+  dasar lautnya sendiri. Kedalaman awalnya ada di `diveStart()` (`dive.ts`):
+
+  | Halaman | Mulai | Suasana |
+  |---|---|---|
+  | `/` | di atas air | langit, bulan/matahari, lentera, lumba-lumba melompat |
+  | `/projects/*` | −6 | tepat di bawah permukaan, bersama lumba-lumba |
+  | `/activities*` | −13 | di tengah kawanan ikan |
+  | `/blog/*` | −56 | zona senja: gelap dan tenang untuk membaca |
+  | 404 | dasar laut | kanji 迷 ("tersesat"), angka 0 = gelembung |
+
+  | File di `components/ocean/` | Isi |
+  |---|---|
+  | `sea-backdrop.tsx`, `ocean-world.tsx` | pemasangan, kanvas, loop render, hemat daya |
+  | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni per kedalaman |
+  | `ocean-shader.ts` | latar tak terhingga: langit, permukaan, bawah air, god rays |
+  | `cetacean.ts`, `life.ts` | lumba-lumba & paus prosedural; ikan, salju laut, gelembung, dasar laut |
+  | `jelly.ts` | satu model ubur-ubur 3D untuk semua: 6 jenis liar (`JELLY_LOOKS`) dan SEA AI (`SEA_AI_LOOK`) |
+  | `jelly-bloom.ts` | kawanan ubur-ubur liar di laut dalam (y −62 sampai −152), jenis & tempatnya acak tiap kunjungan |
+  | `free-jelly.tsx`, `roam.ts`, `jelly-view.ts` | ubur-ubur SEA AI yang berenang di atas halaman: perilaku, arah renang, dan kanvasnya |
+  | `dive.ts` | pemetaan scroll → kedalaman, dipakai adegan **dan** `depth-gauge.tsx` |
+  | `surface.tsx`, `sea-fx.tsx` | `Surface` (naik dari kedalaman), `TiltCard`, `Caustics`, `Bubbles`, `Ping` (tanda memuat) |
+  | `porthole.tsx`, `iris.tsx` | `Porthole` (gambar besar), `GlassFrame` (foto kecil), `Iris` (gambar terbuka dari tengah) |
+  | `ripple-title.tsx`, `dive-line.tsx` | judul halaman yang beriak; tali penyelam untuk isi berurutan di halaman detail |
+
+  - `underBase()` ada dua salinan (`dive.ts` dan `ocean-shader.ts`); harus sama, kalau tidak warna kabut objek tidak
+    menyatu dengan latar.
+  - Warna `.ocean-fallback` di `globals.css` diukur dari adegan 3D. Kalau warna langit atau air di shader berubah, ukur ulang,
+    termasuk versi layar tegaknya.
+  - Kelas CSS: `sea-glass` (panel), `sea-panel` (menu, dialog, chat), `sea-sheet` (artikel panjang), `tide` (pengganti garis
+    lurus), `bead` (penanda daftar), `air-bubble`, `pearl`, `sea-chart` (cover tanpa gambar), `dive-rope`, `sea-float`.
+  - Ubur-ubur dan ikan bisa lewat tepat di belakang tulisan. `text-secondary` di dalam `.sea-ink` punya `text-shadow` gelap
+    untuk itu; jangan dihapus, dan jangan menaikkan `uGlow` di `jelly-bloom.ts` tanpa mengukur ulang kontras teks kecil.
+  - `Caustics` jangan dipasang di atas screenshot yang isinya perlu dibaca (mis. Ekosistem): cukup muncul tipis saat hover.
+  - **Di dalam `.sea-ink`, `white` berarti kaca gelap.** Untuk putih asli pakai token `foam` (`text-foam`, `ring-foam/20`).
+  - Semua section dan halaman berada **langsung di atas laut**, tanpa latar sendiri dan tanpa ombak pemisah. Kelas `sea-ink`
+    dipasang di section homepage atau di `<main>` halaman detail. Elemen yang harus tetap berpalet terang diberi `sea-keep`.
+    `<main>` halaman detail juga memakai `overflow-x-clip`, karena panel yang masuk dari samping melebarkan halaman.
+  - Setelah hero, eksposur adegan diturunkan (`ocean-scene.ts`) dan air memang makin gelap ke bawah, supaya teks tetap
+    kontras. Jangan menambah lapisan gelap sendiri.
+  - Mode **malam (default) / siang** disimpan di `<html data-sea>` + localStorage (`sea-mode.ts`), diganti lewat bulan/matahari
+    di hero dan berlaku di semua halaman. Warna yang beda per mode memakai varian `night:` dan `day:`. Mode siang lebih rawan
+    kurang kontras, jadi selalu cek keduanya. Warna bilah browser di HP: `seaThemeColor` di `lib/site.ts`.
+  - Hemat daya wajib dijaga: resolusi render diturunkan, kualitas turun otomatis saat FPS rendah, render berhenti saat tab
+    tersembunyi, penghuni di luar zona kamera disembunyikan, HP memakai model & jumlah partikel lebih sedikit, dan reduced
+    motion = frame diam. Jangan menambah post-processing.
+  - Navbar selalu memakai `sea-ink` dengan latar pekat (`bg-white`). Di homepage desktop, setelah melewati hero, bar atas
+    diganti **dock bawah** (menu + titik lentera di section aktif + tombol kembali ke atas).
+  - Preloader: lentera chōchin bertuliskan 海 dengan label kertas berisi persen; klik di mana saja untuk melewati. Warna kertas
+    lentera memakai hex langsung di `preloader.tsx` karena tidak dipakai di tempat lain.
 - Easing standar: `ease-expo` (cubic-bezier 0.16, 1, 0.3, 1). Durasi transisi biasanya 500 ms untuk hover dan 1000 sampai 1200 ms untuk gerakan besar.
 - Scrollbar disembunyikan. Ada water cursor dan preloader; jangan menambah efek kursor atau loader lain.
 - **Semua yang muncul setelah diklik wajib punya animasi masuk & keluar** (dropdown, popup, panel, pesan error, isi tab).
@@ -160,8 +226,7 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
 Kerangka section tetap sama di semua section:
 
 ```tsx
-<section id="nama" className="relative overflow-hidden bg-white py-28 md:py-40">
-  <Wave from="tertiary" />
+<section id="nama" className="sea-ink relative overflow-hidden py-28 md:py-40">
   {/* Kanji 例 ("makna") di latar belakang */}
   <Parallax offset={200} className="text-outline pointer-events-none absolute -right-[4vw] top-[4%] select-none font-jp text-[44vw] leading-none md:text-[30vw]">
     <span aria-hidden>例</span>
@@ -179,13 +244,13 @@ Kerangka section tetap sama di semua section:
 
 | Section | Komponen | Karakter |
 |---|---|---|
-| 02 Tentang Saya | `AboutHeader` | label + judul Jepang dipisah garis, judul dengan "pil" foto di tengah kalimat, daftar fakta di kanan |
-| 03 Proyek | `ProjectsHeader` | gaya gambar kerja: garis ukur di atas judul (jumlah proyek) dan di kanan (rentang tahun), judul paling besar |
+| 02 Tentang Saya | `AboutHeader` | label + judul Jepang dipisah garis, judul editorial (kata pertama tegak, sisanya miring) tanpa foto, daftar fakta di kanan |
+| 03 Proyek | `ProjectsHeader` | pindaian sonar: cincin jarak menyebar dari belakang judul, jumlah proyek & rentang tahun sebagai pembacaan alat |
 | 04 Ekosistem | `EcosystemHeader` | judul naik dari garis air dengan pantulan bergaris (wadah dibalik `-scale-y-100`), kanji produk jadi pelampung |
-| 05 Kredensial | `CertificationsHeader` | kolom kiri sticky di samping daftar `CertRow`, label scramble, segel 証 berputar ikut scroll |
+| 05 Kredensial | `CertificationsHeader` | kolom kiri sticky di samping daftar `CertRow`, label scramble, segel mutiara 証 dengan cincin teks yang berputar ikut scroll |
 | 06 Job Match | `JobMatchHeader` | rata tengah: "Job" dan "Match" ditarik garis ke simpul SEA AI (海) yang berdenyut seperti sonar |
 | 07 Kegiatan | `ActivitiesHeader` | jumlah kegiatan sebagai turus 正 yang digambar coretan demi coretan, deskripsi di kanan atas |
-| 08 Blog | `BlogHeader` | kertas naskah genkō yōshi: judul diketik per kotak, kursor berkedip di kotak berikutnya |
+| 08 Blog | `BlogHeader` | deretan gelembung: gelembung naik satu per satu, judul diketik ke dalamnya, kursor berkedip di gelembung berikutnya |
 
 Baris foto kegiatan (`components/activities/activity-rows.tsx`) sengaja miring berlawanan: baris atas `-rotate-[2.5deg]`
 (kanan atas ke kiri bawah), baris bawah `rotate-[1.2deg]` (kiri atas ke kanan bawah, lebih landai).
@@ -205,38 +270,71 @@ Untuk section baru, **buat varian header baru** di file itu, jangan menyalin var
 
 ### Hero
 
-`components/hero.tsx`: judul serif di tengah (baris kedua miring), potret tanpa latar
-(`public/images/hero-portrait-casual.webp`: foto low-angle hitam-putih, langit dihapus; ganti nama file kalau fotonya diganti supaya cache gambar ikut baru), cincin kartu kaca
-yang mengorbit kepala (GSAP ticker), dua kartu samping + garis lengkung + lencana teks berputar
-(hanya ≥1280px), dan catatan di pojok bawah. Animasi masuk menunggu preloader selesai (`useIntro().done`).
-Kalau foto profil diganti, buat ulang potret tanpa latarnya juga.
+`components/hero.tsx`: **tanpa foto**. Laut 3D adalah visual utamanya. Isi di kiri bawah: pill ketersediaan, judul serif
+besar (baris kedua miring), perkenalan singkat, dua tombol ("Lihat karya" ke #projects, "Tanya SEA AI" membuka chat lewat
+event `sea:open`), dan statistik. Di kanan, lumba-lumba 3D berenang lalu melompat; posisi kiri-kanannya mengikuti
+`[data-dolphin-anchor]`. Lumba-lumba itu murni pemandangan: **jangan beri balon kata, label, atau area klik**.
+Judul harus selalu pas dua baris (Jepang di HP boleh tiga): ukurannya dihitung dari `TITLE_EM` di `hero.tsx`, yaitu lebar baris
+terpanjang per bahasa. Ukur ulang kalau teks judulnya diganti, supaya tidak naik ke balik navbar di layar pendek.
+Tema malam/siang diganti dengan **mengklik bulan/matahari**: bulan berubah jadi matahari dan menyeberang ke sisi langit
+seberang (layar lebar: kiri atas → kanan atas; layar tegak: kebalikannya). Jangan beri tombol, cincin, glow, atau efek apa pun di atasnya:
+`data-sky-orb` hanya area klik tak terlihat yang ditempelkan `ocean-world.tsx` (posisi diatur `orbDirection()` di
+`ocean-scene.ts`; posisi CSS awalnya di `hero.tsx` harus mengikuti rumus yang sama). Matahari di layar lebar sengaja berada di kiri
+teks "Gulir ke bawah" supaya kilaunya tidak menimpa teks itu; di layar tegak cakrawala dinaikkan (`HERO_PITCH_TALL`). Bulan CSS di dalamnya hanya tampil
+saat adegan 3D tidak tersedia (`<html data-ocean-off>`).
+Animasi masuk menunggu preloader selesai (`useIntro().done`). Homepage tidak memakai foto profil (termasuk section Tentang Saya).
+
+Jangan menaruh lapisan gelap/scrim selebar section di homepage: tepinya terlihat seperti laut yang terpotong saat digulir.
+Keterbacaan teks hero datang dari air dekat kamera yang digelapkan di `ocean-shader.ts` dan `text-shadow` pada teksnya.
+
+### Ubur-ubur & jendela chat SEA AI
+
+`components/chat-launcher.tsx` + `components/ocean/free-jelly.tsx`: tombol chat adalah **ubur-ubur yang berenang bebas** di
+layar. Diklik = jendela chat terbuka dari arahnya, lalu ia berenang masuk ke kepala jendela itu dan jadi avatarnya; saat chat
+ditutup ia keluar lagi. Saat SEA AI menyusun jawaban, denyutnya lebih cepat.
+- **Jangan beri label, tooltip, balon, cincin, atau bingkai.** Ubur-uburnya sendiri adalah tombolnya (cukup `aria-label`).
+- Ia beristirahat di tempat kosong, menghindari tombol dan tulisan, dan diam saat kursor mendekat. Kalau menutupi tombol
+  kecil, kliknya diteruskan ke tombol itu (`controlAt`).
+- Pencarian tempat kosong memakai `elementsFromPoint` yang memaksa browser menghitung tata letak: jangan dijalankan saat
+  halaman digulir.
+- Disembunyikan (`inert`) di hero homepage karena tombol "Tanya SEA AI" sudah ada, dan saat menu HP terbuka.
+- Reduced motion: diam di kanan bawah. Tanpa WebGL: versi SVG (`sea-jelly.tsx` + CSS `.jelly-*`).
+- Tempat avatar di kepala chat (`slotRef`) sengaja kosong. Jendela chat (`.sea-panel`) kaca laut dalam, gelap di mode malam
+  maupun siang.
+
+### Sonar Job Match
+
+`components/ai/sonar.tsx`: layar sonar di satu kanvas. Saat mencari, sapuannya berputar cepat. Begitu jawaban datang, tiap
+syarat yang cocok jadi **titik merah** tepat saat sapuan melewatinya, titik terakhir dikunci, lalu kamera zoom ke titik itu
+dan rincian hasil terbuka dari sana. Jumlah titik = jumlah syarat yang cocok, jadi kalau tidak ada yang cocok (beda bidang,
+data kurang) tidak ada titik dan tidak ada zoom. Dengan reduced motion hasilnya langsung tampil.
 
 Aturan:
-- Latar section **bergantian** `bg-white` dan `bg-tertiary`. Footer `bg-primary` dengan `<Wave from="tertiary" />`.
+- Semua section memakai `sea-ink` tanpa latar. Footer (`ContactFooter`) sama di semua halaman: dasar laut, tanpa latar sendiri.
 - Nomor label dua digit dan berurutan. Urutan saat ini:
 
-  | No. | Section | id | Latar |
-  |---|---|---|---|
-  | – | Hero | home | white |
-  | 01 | Perkenalan (statement) | statement | white |
-  | 02 | Tentang Saya | about | tertiary |
-  | 03 | Karya Pilihan | projects | white |
-  | 04 | Wynnsea (Ekosistem) | ecosystem | tertiary |
-  | 05 | Kredensial | certifications | white |
-  | 06 | Untuk Rekruter (Job Match) | job-match | tertiary |
-  | 07 | Di Luar Kerja | activities | white |
-  | 08 | Tulisan | blog | tertiary |
-  | 09 | Kontak (footer) | contact | primary |
+  | No. | Section | id |
+  |---|---|---|
+  | – | Hero | home |
+  | 01 | Perkenalan (statement) | statement |
+  | 02 | Tentang Saya | about |
+  | 03 | Karya Pilihan | projects |
+  | 04 | Wynnsea (Ekosistem) | ecosystem |
+  | 05 | Kredensial | certifications |
+  | 06 | Untuk Rekruter (Job Match) | job-match |
+  | 07 | Di Luar Pekerjaan | activities |
+  | 08 | Tulisan | blog |
+  | 09 | Kontak (footer) | contact |
 
   Alasan urutan: siapa saya → karya & produk → bukti (sertifikat) → alat untuk rekruter → kegiatan & tulisan.
-  Menu navbar (`site.nav` di `lib/site.ts`) mengikuti urutan yang sama.
-  | – | Kontak / footer | – | primary |
+  Menu navbar (`site.nav` di `lib/site.ts`) dan dock mengikuti urutan yang sama.
 
-  Section baru ditambahkan sebelum footer, dengan nomor berikutnya, latar kebalikan section sebelumnya, `Wave from` yang sesuai, dan footer `Wave from` disesuaikan.
+  Section baru ditambahkan sebelum footer, dengan nomor berikutnya dan kelas `sea-ink`.
 - Kalau section perlu di navbar, tambahkan ke `nav` di `lib/site.ts` dan cek navbar desktop masih muat di lebar 1024 px.
-- Kartu: `rounded-3xl bg-white p-6 ring-1 ring-line md:p-8`. Chip/tag: `rounded-full bg-tertiary px-2.5 py-1 text-[11px] text-primary`. Tautan teks: `border-b border-primary pb-0.5 text-sm font-medium` dengan panah `↗` untuk tautan luar.
+- Kartu: `sea-glass rounded-[2rem] p-6 md:p-9`, atau `bg-white ring-1 ring-line` untuk yang lebih pekat. Chip/tag: `rounded-full bg-tertiary px-2.5 py-1 text-[11px] text-primary`. Tautan teks: `border-b border-primary pb-0.5 text-sm font-medium` dengan panah `↗` untuk tautan luar.
 - Grid desktop memakai 12 kolom (`lg:grid-cols-12`) dengan span tidak seragam supaya tidak terlihat seperti template.
-- Gambar selalu lewat `next/image`, format `.webp`, dengan `sizes` yang benar.
+- Gambar selalu lewat `next/image`, format `.webp`, dengan `sizes` yang benar. Foto yang dipotong (`object-cover`) butuh `sizes`
+  lebih besar dari lebar kotaknya, kalau tidak hasilnya buram.
 - Tautan keluar: `target="_blank" rel="noopener noreferrer"` dan `aria-label` yang menyebut "tab baru".
 - Elemen dekoratif selalu `aria-hidden` dan `pointer-events-none select-none`.
 
@@ -249,7 +347,9 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Model Gemini dan urutan fallback diatur di `lib/ai/langchain-llm.ts`. Selalu kirim `thinkingConfig` dengan level terendah (`MINIMAL`, atau `LOW` untuk model yang tidak mendukung). Jangan mengganti model tanpa diminta.
 - RAG: dokumen portfolio dibangun di `lib/ai/rag.ts`, disimpan sebagai embedding di pgvector (`lib/ai/embedding-store.ts`). Penanda model + dimensi ikut di-hash, jadi ganti model embedding otomatis memicu embed ulang.
 - SEA AI (chatbot) = LangGraph di `lib/ai/sea-graph.ts`, endpoint `/api/sea`.
-- Job Match = `lib/ai/job-match*.ts`, endpoint `/api/job-match`.
+- Job Match = `lib/ai/job-match*.ts`, endpoint `/api/job-match`. Nama skill per bahasa ada di `labels` (`skill-profile.ts`), contoh
+  lowongan per bahasa di `samples.ts`.
+- Kalau Gemini tidak bisa dihubungi, jawaban diambil dari `lib/ai/mock.ts` (tiga bahasa, gaya tulisan bagian 7).
 - Agen blog menulis draf artikel otomatis lewat cron Vercel (`vercel.json`, setiap hari pukul 01:00) ke `/api/cron/blog-agent` yang dilindungi `CRON_SECRET`.
 - Endpoint AI publik wajib memakai rate limit (`lib/rate-limit.ts`).
 
@@ -267,7 +367,13 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
   - tiga kata sifat berderet
   - tanda pisah panjang (—). Pakai titik, koma, atau titik dua
   - emoji di UI
-- Istilah teknis boleh dalam bahasa Inggris (Next.js, RAG, dashboard, template).
+- **Jangan mencampur bahasa.** Versi Indonesia memakai "Gulir", "Unduh", "Hubungi Saya", "Lihat demo", bukan "Scroll", "Download",
+  "Let's Talk", "Live demo". Pengecualian: nama fitur (SEA AI, Job Match), nama produk, dan istilah teknis
+  (Next.js, RAG, dashboard, template).
+- SEA AI juga menyebut dirinya "saya", bukan "aku".
+- Aturan yang sama berlaku untuk isi database (proyek, kegiatan, sertifikat, artikel). Kalau dirapikan lewat SQL, ganti potongan
+  kalimatnya saja dengan `replace()` supaya hasil edit di admin tidak tertimpa
+  (contoh: `supabase/migrations/20261225000000_indonesian_copy_cleanup.sql`).
 - Komentar kode ditulis dalam bahasa Indonesia, singkat, menjelaskan **kenapa**, bukan mengulang kode.
 - Judul template toko: tanpa awalan "Wynnsea" dan tanpa "—".
 
@@ -282,7 +388,9 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Library besar yang tidak dibutuhkan untuk tampilan pertama dimuat dengan `import()` saat dipakai
   (contoh: klien Supabase di `site-settings-provider` dan `command-palette`).
 - Font: hanya muat gaya yang dipakai (Lora tanpa italic); font yang baru terlihat setelah scroll pakai `preload: false`.
-- Animasi: GSAP untuk scroll/pin/ticker, `motion` untuk animasi masuk/hover. Jangan menambah library animasi ketiga.
+- Animasi: GSAP untuk scroll/pin/ticker, `motion` untuk animasi masuk/hover, three.js hanya untuk adegan laut.
+- Cek reduced motion di komponen lewat `useReduced()` (`components/motion/use-reduced.ts`), bukan `useReducedMotion` dari `motion`:
+  yang terakhir memicu error hydration kalau HTML-nya berbeda.
 
 ## 7a. Multi bahasa (Indonesia, Inggris, Jepang)
 
@@ -294,7 +402,12 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
   Tambah teks baru = tambah kunci di ketiga file, dengan terjemahan yang natural (EN: profesional namun ramah, "I"; JA: です・ます yang tidak kaku).
 - Komponen client: `const { lang, t, href } = useI18n()` dari `components/providers/i18n-provider.tsx`.
   Komponen server: terima prop `lang`, lalu `getDictionary(lang)` dari `lib/i18n`. Placeholder `{nama}` diisi dengan `fmt()`.
+- **Pesan dari API juga harus mengikuti bahasa pengunjung.** Route AI memakai `aiMessages[lang]` (`lib/ai/language.ts`); form
+  kontak mengirim `code` dan teksnya dipilih dari kamus (`contact.form.error*`). Jangan menampilkan `err.message` bawaan browser.
 - Link internal selalu lewat `href("/projects/x")` (client) atau `localePath(lang, "/projects/x")` (server). Jangan menulis `"/projects/x"` langsung.
+- Nilai database yang dipakai filter admin tidak diubah; tampilannya diterjemahkan lewat kamus: tahap proyek di `projects.stage`,
+  kategori sertifikat di `certifications.categories`. Kategori baru perlu ditambahkan di sana.
+- Angka: `toLocaleString(lang)`, bukan format yang dikunci ke satu bahasa.
 - Tanggal: `formatDateFor(date, lang)`. Waktu baca: `readTimeFor(post.readTime, lang)`.
 - Konten database diterjemahkan Gemini dan disimpan di kolom `i18n` (`{ en: {...}, ja: {...}, _hash }`).
   Daftar kolom yang diterjemahkan ada di `lib/i18n/content.ts`. Fungsi `getPublic*()` di `lib/public-api.ts` menerima `lang`
@@ -328,9 +441,10 @@ Portfolio ini sendiri tidak ditampilkan sebagai produk ekosistem. Tiap produk ta
 
 Sebelum bilang selesai:
 1. `npm run lint`, `npx tsc --noEmit`, dan `npm run build` lolos.
-2. Tampilan dicek di lebar **390, 768, 1024, dan 1440 px**, minimal di `/` dan `/en` (plus `/ja` kalau ada teks panjang):
+2. Tampilan dicek di lebar **390, 768, 1024, dan 1440 px**, minimal di `/` dan `/id` (plus `/ja` kalau ada teks panjang),
+   dan satu layar laptop pendek (1366×625):
    tidak ada scroll horizontal, teks tidak bertumpuk, navbar muat di ketiga bahasa.
-3. Cek kontras: teks `accent` tidak dipakai di atas putih.
+3. Cek kontras di mode malam **dan** siang; teks `accent` tidak dipakai di atas putih.
 4. Kalau ada migrasi, beri tahu user nama filenya dan bahwa SQL harus dijalankan manual.
 5. Laporkan apa adanya: kalau ada yang gagal atau dilewati, katakan.
 

@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import Image from "next/image";
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, ExternalLink, Music2, Pause, Play, X } from "lucide-react";
+import { ArrowUp, ArrowUpRight, ExternalLink, Music2, Pause, Play, X } from "lucide-react";
 import { useLenis } from "lenis/react";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import type { SeaAction, SeaReply } from "@/lib/ai/types";
 import { useIntro } from "@/components/providers/intro-provider";
 import { AiBadge, ThinkingDots, Typewriter } from "@/components/ai/typewriter";
+import { Bubbles } from "@/components/ocean/sea-fx";
+import { FreeJelly } from "@/components/ocean/free-jelly";
 import { site } from "@/lib/site";
 import { detectMusicIntent, pauseMusic, playMusic, toggleMusic, useMusicState } from "@/lib/music/control";
 import { useI18n } from "@/components/providers/i18n-provider";
@@ -17,8 +18,18 @@ import { fmt } from "@/lib/i18n/format";
 import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
 
 const ease = [0.16, 1, 0.3, 1] as const;
-// Dipakai bersama oleh panel chat dan putaran logo, supaya buka/tutup & putaran selalu selaras
-const panelTransition = { duration: 0.4, ease };
+const panelTransition = { duration: 0.45, ease };
+
+// Sudah melewati hero homepage atau belum: di hero, lumba-lumba & tombol "Tanya SEA AI" sudah jadi pintu ke chat
+function subscribeScroll(onChange: () => void) {
+  window.addEventListener("scroll", onChange, { passive: true });
+  window.addEventListener("resize", onChange);
+  return () => {
+    window.removeEventListener("scroll", onChange);
+    window.removeEventListener("resize", onChange);
+  };
+}
+const isPastHero = () => window.scrollY > window.innerHeight * 0.8;
 
 type Message = {
   id: number;
@@ -35,23 +46,23 @@ function MusicCard() {
   const music = useMusicState();
   const t = useI18n().t.chat.music;
   return (
-    <div className="flex w-64 max-w-full items-center gap-3 rounded-2xl bg-white/90 p-2.5 pr-3 shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70">
+    <div className="flex w-64 max-w-full items-center gap-3 rounded-2xl bg-foam/[0.08] p-2.5 pr-3 ring-1 ring-foam/10">
       <button
         type="button"
         onClick={toggleMusic}
         aria-label={music.playing ? t.pause : t.play}
-        className="grid size-10 shrink-0 place-items-center rounded-full bg-linear-to-br from-primary to-[#1d4260] text-white shadow-[0_8px_18px_-8px_rgba(29,66,96,0.9)] transition hover:brightness-110"
+        className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-abyss transition hover:brightness-110"
       >
         {music.playing ? <Pause className="size-4" /> : <Play className="size-4 translate-x-px" />}
       </button>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-secondary">
-          <Music2 className={`size-3 ${music.playing ? "animate-pulse text-primary" : ""}`} />
+        <p className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-foam/55">
+          <Music2 className={`size-3 ${music.playing ? "animate-pulse text-accent" : ""}`} />
           {music.loading ? t.loading : music.playing ? t.playing : t.paused}
         </p>
-        {music.error && <p className="text-[11px] text-rose-600">{music.error}</p>}
+        {music.error && <p className="text-[11px] text-rose-300">{t.failed}</p>}
         <p className="truncate text-sm font-medium leading-tight">{site.music.title}</p>
-        <p className="truncate text-xs text-secondary">{site.music.artist}</p>
+        <p className="truncate text-xs text-foam/55">{site.music.artist}</p>
       </div>
       <a
         href={site.music.appUrl}
@@ -59,7 +70,7 @@ function MusicCard() {
         rel="noopener noreferrer"
         aria-label={t.openApp}
         title={t.openApp}
-        className="grid size-8 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-tertiary hover:text-primary"
+        className="grid size-8 shrink-0 place-items-center rounded-full text-foam/55 transition-colors hover:bg-foam/10 hover:text-foam"
       >
         <ExternalLink className="size-4" />
       </a>
@@ -69,7 +80,7 @@ function MusicCard() {
 
 const greeting: Message = { id: 0, role: "assistant", text: "", typed: true };
 
-/** Tombol mengambang + panel chat SEA AI. */
+/** Ubur-ubur yang berenang bebas di layar (free-jelly.tsx) + jendela chat SEA AI yang terbuka saat ia diklik. */
 export function ChatLauncher() {
   const { done } = useIntro();
   const settings = useSiteSettings();
@@ -99,6 +110,26 @@ export function ChatLauncher() {
   const pathname = usePathname();
   const lenis = useLenis();
 
+  const pastHero = useSyncExternalStore(subscribeScroll, isPastHero, () => false);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  /** Tempat ubur-ubur berlabuh di kepala jendela chat */
+  const slotRef = useRef<HTMLSpanElement>(null);
+  const [origin, setOrigin] = useState("100% 100%");
+
+  /** Jendela chat mekar dari arah ubur-ubur; posisinya dihitung dari sudut kanan bawah layar, tempat jendela itu menempel */
+  function openPanel(from: { x: number; y: number }) {
+    const margin = window.innerWidth < 768 ? 16 : 28;
+    const right = Math.round(document.documentElement.clientWidth - margin - from.x);
+    const bottom = Math.round(window.innerHeight - margin - from.y);
+    setOrigin(`calc(100% - ${right}px) calc(100% - ${bottom}px)`);
+    setOpen(true);
+  }
+
+  // Di perangkat ber-mouse kursor langsung ada di kotak pesan (di HP tidak, supaya keyboard tidak menutupi chat)
+  useEffect(() => {
+    if (open && window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
   function markAllTyped() {
     setMessages((prev) => (prev.some((m) => !m.typed) ? prev.map((m) => (m.typed ? m : { ...m, typed: true })) : prev));
   }
@@ -112,7 +143,10 @@ export function ChatLauncher() {
     setOpen(false);
   }
 
-  const onEscape = useEffectEvent(() => closePanel());
+  const onEscape = useEffectEvent(() => {
+    closePanel();
+    requestAnimationFrame(() => launcherRef.current?.focus({ preventScroll: true }));
+  });
 
   useEffect(() => {
     if (!open) return;
@@ -123,7 +157,10 @@ export function ChatLauncher() {
 
   // Komponen lain bisa membuka chat lewat event "sea:open"
   useEffect(() => {
-    const onOpen = () => setOpen(true);
+    const onOpen = () => {
+      setOrigin("100% 100%");
+      setOpen(true);
+    };
     window.addEventListener("sea:open", onOpen);
     return () => window.removeEventListener("sea:open", onOpen);
   }, []);
@@ -216,7 +253,7 @@ export function ChatLauncher() {
   if (!settings.features.chatbot) return null;
 
   return (
-    <div data-chat-launcher className="fixed bottom-5 right-5 z-60 flex flex-col items-end gap-3 md:bottom-8 md:right-8">
+    <div data-chat-launcher className="pointer-events-none fixed inset-0 z-60">
       <AnimatePresence>
         {open && (
           <motion.div
@@ -224,103 +261,96 @@ export function ChatLauncher() {
             role="dialog"
             aria-label="Chat SEA AI"
             data-lenis-prevent
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 16, scale: 0.96 }}
+            initial={{ opacity: 0, scale: 0.82 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.82 }}
             transition={panelTransition}
-            className="flex h-[min(620px,calc(100svh-7.5rem))] w-[min(440px,calc(100vw-2.5rem))] origin-bottom-right flex-col overflow-hidden rounded-3xl border border-white/70 bg-tertiary shadow-[0_40px_90px_-24px_rgba(42,86,119,0.45)] ring-1 ring-line/60"
+            style={{ transformOrigin: origin }}
+            className="sea-panel pointer-events-auto absolute bottom-4 right-4 flex h-[min(640px,calc(100svh-2.5rem))] w-[min(420px,calc(100vw-2rem))] flex-col overflow-hidden rounded-[2rem] text-foam md:bottom-7 md:right-7"
           >
-            <div className="relative flex items-center justify-between overflow-hidden bg-linear-to-br from-primary to-[#1d4260] px-5 py-4 text-white">
-              {/* Kilau lembut di header */}
-              <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 size-40 rounded-full bg-accent/25 blur-2xl" />
-              <div className="relative flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-white p-0.5 shadow-[0_6px_16px_-6px_rgba(0,0,0,0.35)]">
-                  <Image src="/brand/logo-v3.png" alt="" width={36} height={36} className="size-9 object-contain" />
-                </span>
-                <div>
-                  <p className="text-sm font-medium">SEA AI</p>
-                  <p className="flex items-center gap-1.5 text-xs text-white/50">
-                    <span className="size-1.5 rounded-full bg-accent" /> {t.online}
-                  </p>
-                </div>
+            <div className="relative flex items-center gap-3 px-4 pb-3 pt-4">
+              {/* Dibiarkan kosong: ubur-ubur yang tadi berenang di halaman masuk ke sini */}
+              <span ref={slotRef} aria-hidden className="h-12 w-10 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="font-heading text-lg leading-tight">SEA AI</p>
+                <p className="flex items-center gap-1.5 text-xs text-foam/55">
+                  <span className="size-1.5 rounded-full bg-accent shadow-[0_0_8px_2px_rgb(167_216_242/0.7)]" /> {t.online}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={closePanel}
                 aria-label={t.close}
-                className="relative grid size-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+                className="grid size-9 shrink-0 place-items-center rounded-full text-foam/55 transition-colors hover:bg-foam/10 hover:text-foam"
               >
                 <X className="size-4" />
               </button>
             </div>
+            {/* Garis air sebagai pemisah kepala & percakapan */}
+            <svg aria-hidden viewBox="0 0 400 8" preserveAspectRatio="none" className="h-2 w-full shrink-0 text-accent/35">
+              <path
+                d="M0 4q12.5-4 25 0t25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0 25 0"
+                fill="none"
+                stroke="currentColor"
+                vectorEffect="non-scaling-stroke"
+              />
+            </svg>
 
             <div className="relative min-h-0 flex-1">
-              {/* Latar: gradien buih laut + cahaya lembut + kanji 海 (laut) sebagai watermark */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_55%_at_100%_0%,rgba(167,216,242,0.45),transparent_60%),radial-gradient(90%_45%_at_0%_100%,rgba(42,86,119,0.10),transparent_70%),linear-gradient(180deg,#f8fbfe_0%,#edf5fb_100%)]"
-              />
-              <span
-                aria-hidden
-                className="text-outline pointer-events-none absolute -bottom-8 -right-3 select-none font-jp text-[12rem] leading-none"
-              >
-                海
-              </span>
-            <div ref={listRef} aria-live="polite" className="relative h-full space-y-3 overflow-y-auto px-4 py-5">
-              {messages.map((m) =>
-                m.role === "user" ? (
-                  <div key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-2xl rounded-tr-sm bg-linear-to-br from-primary to-[#1d4260] px-4 py-2.5 text-sm leading-relaxed text-white shadow-[0_10px_24px_-14px_rgba(29,66,96,0.8)]">
-                    {m.text}
-                  </div>
-                ) : (
-                  <div key={m.id} className="w-fit max-w-[88%] space-y-2">
-                    <div className="w-fit wrap-break-word rounded-2xl rounded-tl-sm bg-white/90 px-4 py-3 text-sm leading-relaxed shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70 backdrop-blur-sm">
-                      {m.id === 0 ? (
-                        fmt(t.greeting, { name: settings.name })
-                      ) : m.typed ? (
-                        m.text
-                      ) : (
-                        <Typewriter text={m.text} onDone={() => markMessageTyped(m.id)} />
+              <Bubbles count={4} height="520px" className="opacity-40" />
+              <div ref={listRef} aria-live="polite" className="relative h-full space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+                {messages.map((m) =>
+                  m.role === "user" ? (
+                    <div key={m.id} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap wrap-break-word rounded-3xl rounded-br-lg bg-accent px-4 py-2.5 text-sm leading-relaxed text-abyss">
+                      {m.text}
+                    </div>
+                  ) : (
+                    <div key={m.id} className="w-fit max-w-[88%] space-y-2">
+                      <div className="w-fit wrap-break-word rounded-3xl rounded-tl-lg bg-foam/[0.08] px-4 py-3 text-sm leading-relaxed text-foam/90 ring-1 ring-foam/10">
+                        {m.id === 0 ? (
+                          fmt(t.greeting, { name: settings.name })
+                        ) : m.typed ? (
+                          m.text
+                        ) : (
+                          <Typewriter text={m.text} onDone={() => markMessageTyped(m.id)} />
+                        )}
+                      </div>
+                      {m.music && <MusicCard />}
+                      {m.action && (
+                        <button
+                          type="button"
+                          onClick={() => runAction(m.action!)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 px-3.5 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent hover:text-abyss"
+                        >
+                          {m.action.label} <span aria-hidden>→</span>
+                        </button>
                       )}
                     </div>
-                    {m.music && <MusicCard />}
-                    {m.action && (
-                      <button
-                        type="button"
-                        onClick={() => runAction(m.action!)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-primary/70 bg-white/70 px-3.5 py-1.5 text-xs font-medium backdrop-blur-sm transition-colors hover:bg-primary hover:text-white"
-                      >
-                        {m.action.label} <span aria-hidden>→</span>
-                      </button>
-                    )}
-                  </div>
-                ),
-              )}
-              {loading && (
-                <div className="w-[82%] max-w-65 animate-pulse space-y-2 rounded-2xl rounded-tl-sm bg-white/90 px-4 py-3 text-secondary shadow-[0_10px_28px_-18px_rgba(42,86,119,0.5)] ring-1 ring-line/70">
-                  <div className="flex items-center gap-2">
+                  ),
+                )}
+                {loading && (
+                  <div className="flex w-fit items-center gap-2.5 rounded-3xl rounded-tl-lg bg-foam/[0.08] px-4 py-3 text-accent ring-1 ring-foam/10">
                     <ThinkingDots />
-                    <span className="text-[11px] text-secondary/70">{t.typing}</span>
+                    <span className="text-[11px] text-foam/55">{t.typing}</span>
                   </div>
-                  <div className="h-2.5 w-5/6 rounded-full bg-line/60" />
-                  <div className="h-2.5 w-3/5 rounded-full bg-line/40" />
-                </div>
-              )}
-              {messages.length === 1 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {suggestions.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => send(s)}
-                      className="rounded-full border border-line bg-white/70 px-3 py-1.5 text-left text-xs text-secondary backdrop-blur-sm transition-colors hover:border-primary hover:text-primary"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+                )}
+                {messages.length === 1 && (
+                  <ul className="space-y-1.5 pt-2">
+                    {suggestions.map((q, i) => (
+                      <motion.li key={q} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease, delay: 0.15 + i * 0.05 }}>
+                        <button
+                          type="button"
+                          onClick={() => send(q)}
+                          className="group/tip flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-left text-[13px] text-foam/75 ring-1 ring-foam/10 transition-colors hover:bg-foam/[0.08] hover:text-foam hover:ring-accent/40"
+                        >
+                          <span>{q}</span>
+                          <ArrowUpRight aria-hidden className="size-3.5 shrink-0 text-accent transition-transform group-hover/tip:-translate-y-0.5 group-hover/tip:translate-x-0.5" />
+                        </button>
+                      </motion.li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
 
             <form
@@ -328,9 +358,9 @@ export function ChatLauncher() {
                 e.preventDefault();
                 send(input);
               }}
-              className="relative border-t border-white/80 bg-white/75 px-3 pb-2.5 pt-3 backdrop-blur-md"
+              className="relative px-3 pb-3 pt-2"
             >
-              <div className="flex items-end gap-2 rounded-2xl bg-white p-1.5 pl-4 shadow-[0_12px_32px_-20px_rgba(42,86,119,0.55)] ring-1 ring-line transition-shadow focus-within:shadow-[0_12px_32px_-16px_rgba(42,86,119,0.6)] focus-within:ring-2 focus-within:ring-primary/35">
+              <div className="flex items-end gap-2 rounded-[1.75rem] bg-foam/[0.07] p-1.5 pl-4 ring-1 ring-foam/15 transition-shadow focus-within:ring-2 focus-within:ring-accent/60">
                 <textarea
                   ref={inputRef}
                   rows={1}
@@ -346,13 +376,13 @@ export function ChatLauncher() {
                   placeholder={fmt(t.placeholder, { name: settings.name })}
                   aria-label={t.inputAria}
                   maxLength={500}
-                  className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-sm leading-relaxed text-primary outline-none placeholder:text-secondary/60"
+                  className="max-h-32 min-h-10 flex-1 resize-none bg-transparent py-2.5 text-base leading-relaxed text-foam outline-none placeholder:text-foam/40 sm:text-sm"
                 />
                 <button
                   type="submit"
                   disabled={!input.trim() || loading}
                   aria-label={t.send}
-                  className="grid size-10 shrink-0 place-items-center rounded-xl bg-linear-to-br from-primary to-[#1d4260] text-white shadow-[0_8px_18px_-8px_rgba(29,66,96,0.9)] transition-[filter,transform,opacity] hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-35 disabled:shadow-none"
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-abyss transition-[filter,transform,opacity] hover:brightness-110 active:scale-95 disabled:pointer-events-none disabled:opacity-25"
                 >
                   <ArrowUp className="size-4" strokeWidth={2.4} />
                 </button>
@@ -369,7 +399,7 @@ export function ChatLauncher() {
         )}
       </AnimatePresence>
 
-      {/* Musik sedang jalan & chat tertutup: tombol jeda kecil di atas tombol SEA AI */}
+      {/* Musik sedang jalan & chat tertutup: tombol jeda kecil di pojok */}
       <AnimatePresence>
         {music.playing && !open && (
           <motion.button
@@ -379,10 +409,10 @@ export function ChatLauncher() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.9 }}
             aria-label={fmt(t.music.pauseTrack, { title: site.music.title })}
-            title={`${site.music.title} — ${site.music.artist}`}
-            className="liquid-glass flex items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-xs font-medium text-primary"
+            title={`${site.music.title} · ${site.music.artist}`}
+            className="pointer-events-auto absolute bottom-4 right-4 flex items-center gap-2 rounded-full bg-abyss/85 py-2 pl-2 pr-3.5 text-xs font-medium text-foam shadow-[0_12px_30px_-12px_rgb(0_0_0/0.7)] ring-1 ring-foam/15 backdrop-blur-md md:bottom-7 md:right-7"
           >
-            <span className="grid size-7 place-items-center rounded-full bg-primary text-white">
+            <span className="grid size-7 place-items-center rounded-full bg-accent text-abyss">
               <Pause className="size-3.5" />
             </span>
             {/* Bar ekualizer kecil sebagai tanda musik sedang diputar */}
@@ -390,7 +420,7 @@ export function ChatLauncher() {
               {[0, 1, 2].map((i) => (
                 <motion.span
                   key={i}
-                  className="w-0.5 rounded-full bg-primary"
+                  className="w-0.5 rounded-full bg-accent"
                   animate={{ height: ["30%", "100%", "45%", "80%", "30%"] }}
                   transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.18, ease: "easeInOut" }}
                 />
@@ -401,34 +431,15 @@ export function ChatLauncher() {
         )}
       </AnimatePresence>
 
-      <motion.button
-        type="button"
-        onClick={() => {
-          if (open) closePanel();
-          else setOpen(true);
-        }}
-        aria-expanded={open}
-        aria-controls="sea-ai-panel"
-        aria-label={open ? t.closePanel : t.open}
-        title="SEA AI"
-        initial={{ opacity: 0, scale: 0.6, y: 20 }}
-        animate={done ? { opacity: 1, scale: 1, y: 0 } : undefined}
-        transition={{ duration: 0.8, ease, delay: 1.2 }}
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.94 }}
-        className="liquid-glass relative grid size-16 place-items-center rounded-full"
-      >
-        {/* Logo berputar 90° saat panel terbuka dan kembali saat tertutup, selaras dengan panel */}
-        <motion.span
-          aria-hidden
-          className="relative block size-12"
-          initial={false}
-          animate={{ rotate: open ? 90 : 0 }}
-          transition={panelTransition}
-        >
-          <Image src="/brand/logo-v3.png" alt="" width={48} height={48} priority className="size-12 object-contain" />
-        </motion.span>
-      </motion.button>
+      <FreeJelly
+        away={!done || (isHomePath(pathname ?? "/") && !pastHero)}
+        docked={open}
+        busy={loading}
+        label={t.open}
+        onOpen={openPanel}
+        buttonRef={launcherRef}
+        slot={slotRef}
+      />
     </div>
   );
 }

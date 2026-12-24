@@ -1,20 +1,26 @@
 // Sumber kebenaran untuk Job Match: AI hanya memetakan syarat lowongan ke id di sini,
 // level dan bukti ditentukan oleh data ini, bukan oleh AI.
+import type { Locale } from "@/lib/i18n/config";
 
 export type SkillLevel = "solid" | "dasar" | "belum"; // union type
 
 export type Skill = {
   id: string;          // kunci unik yang nanti dipilih AI, format kebab-case
-  label: string;       // nama yang tampil di UI
+  label: string;       // nama yang tampil di UI (bahasa Indonesia)
+  labels?: Partial<Record<Locale, string>>; // nama di bahasa lain; kosong = sama dengan `label`
   level: SkillLevel;
   description: string; // bantu AI nyocokin: sinonim, tools, cakupan skill-nya
   evidence: string[];  // slug project di lib/projects.ts yang jadi bukti
 };
 
+/** Nama skill sesuai bahasa halaman */
+export const skillLabel = (skill: Skill, lang: Locale) => skill.labels?.[lang] ?? skill.label;
+
 export const skillProfile: Skill[] = [
   {
     id: "llm-api",
     label: "Integrasi LLM API",
+    labels: { en: "LLM API integration", ja: "LLM API連携" },
     level: "solid",
     description:
       "Memanggil dan mengintegrasikan API LLM seperti OpenAI, Claude, Gemini. Termasuk streaming, structured output (JSON schema), function/tool calling, dan generative AI di aplikasi web.",
@@ -23,6 +29,7 @@ export const skillProfile: Skill[] = [
   {
     id: "rag",
     label: "RAG (Retrieval-Augmented Generation)",
+    labels: { ja: "RAG（検索拡張生成）" },
     level: "solid",
     description:
       "Membangun pipeline Retrieval-Augmented Generation (RAG), chunking dokumen, retrieval konteks, grounding jawaban AI agar tidak halusinasi.",
@@ -31,6 +38,7 @@ export const skillProfile: Skill[] = [
   {
     id: "vector-db",
     label: "Vector Database (Qdrant, pgvector)",
+    labels: { ja: "ベクトルデータベース（Qdrant、pgvector）" },
     level: "solid",
     description:
       "Mengelola vector database dan semantic search menggunakan embeddings: Qdrant, pgvector, Pinecone, Chroma, text-embedding.",
@@ -39,6 +47,7 @@ export const skillProfile: Skill[] = [
   {
     id: "prompt-engineering",
     label: "Prompt Engineering",
+    labels: { ja: "プロンプトエンジニアリング" },
     level: "solid",
     description:
       "Merancang system prompt, few-shot prompting, guardrail anti-prompt-injection, rubrik penilaian AI, dan memastikan output LLM konsisten.",
@@ -47,6 +56,7 @@ export const skillProfile: Skill[] = [
   {
     id: "ai-agent",
     label: "Agen AI & Agentic Workflow",
+    labels: { en: "AI agents & agentic workflows", ja: "AIエージェント" },
     level: "solid",
     description:
       "Membangun agen AI: agentic workflow multi-langkah, tool/function calling, state graph, chaining, dan orkestrasi LLM (termasuk framework seperti LangGraph).",
@@ -55,6 +65,7 @@ export const skillProfile: Skill[] = [
   {
     id: "ai-automation",
     label: "Otomasi AI & Workflow",
+    labels: { en: "AI & workflow automation", ja: "AI・業務の自動化" },
     level: "solid",
     description:
       "Otomatisasi proses bisnis dengan AI, grading otomatis, ekstraksi data dokumen/biodata, dan integrasi AI ke alur kerja operasional.",
@@ -71,6 +82,7 @@ export const skillProfile: Skill[] = [
   {
     id: "flutter",
     label: "Flutter (Mobile)",
+    labels: { ja: "Flutter（モバイル）" },
     level: "solid",
     description:
       "Pengembangan aplikasi mobile Android/iOS dengan Flutter dan Dart: Clean Architecture, BLoC, Riverpod, get_it, Material 3.",
@@ -95,6 +107,7 @@ export const skillProfile: Skill[] = [
   {
     id: "tailwind",
     label: "Tailwind CSS & UI Styling",
+    labels: { ja: "Tailwind CSS・UIデザイン" },
     level: "solid",
     description:
       "Styling antarmuka web responsif, animasi (Framer Motion, Lenis), dan design system menggunakan Tailwind CSS dan CSS modern.",
@@ -134,6 +147,7 @@ export const skillProfile: Skill[] = [
   {
     id: "rest-api",
     label: "REST API & Integrasi Sistem",
+    labels: { en: "REST APIs & system integration", ja: "REST API・システム連携" },
     level: "solid",
     description:
       "Merancang, membangun, dan menguji RESTful API, webhook, serta menghubungkan layanan frontend, backend, dan pihak ketiga (Postman).",
@@ -150,6 +164,7 @@ export const skillProfile: Skill[] = [
   {
     id: "git",
     label: "Git & Kolaborasi Kode",
+    labels: { en: "Git & code collaboration", ja: "Git・共同開発" },
     level: "solid",
     description:
       "Version control menggunakan Git, GitHub, GitLab, branching workflow, dan kolaborasi tim.",
@@ -166,6 +181,7 @@ export const skillProfile: Skill[] = [
   {
     id: "sdlc",
     label: "SDLC & Agile/Scrum",
+    labels: { ja: "SDLC・アジャイル／スクラム" },
     level: "solid",
     description:
       "Memahami dan menjalankan Software Development Life Cycle (SDLC): analisis kebutuhan, desain, implementasi, testing, deployment, maintenance; metodologi Agile/Scrum, sprint, user story.",
@@ -173,7 +189,8 @@ export const skillProfile: Skill[] = [
   },
   {
     id: "project-tools",
-    label: "Trello & Tools Kolaborasi",
+    label: "Trello & Alat Kolaborasi",
+    labels: { en: "Trello & collaboration tools", ja: "Trello・コラボレーションツール" },
     level: "solid",
     description:
       "Manajemen tugas dan kolaborasi tim dengan Trello (kanban board), GitHub Projects, serta desain/handoff UI dengan Figma.",
@@ -182,6 +199,7 @@ export const skillProfile: Skill[] = [
   {
     id: "japanese",
     label: "Bahasa Jepang (JLPT N4)",
+    labels: { en: "Japanese (JLPT N4)", ja: "日本語（JLPT N4）" },
     level: "solid",
     description:
       "Kemampuan berbahasa Jepang bersertifikat JLPT N4 dan pemahaman budaya kerja Jepang (Kaizen, komunikasi bisnis dasar).",
@@ -190,6 +208,7 @@ export const skillProfile: Skill[] = [
   {
     id: "english",
     label: "Bahasa Inggris (TOEFL & iTEP B1)",
+    labels: { en: "English (TOEFL & iTEP B1)", ja: "英語（TOEFL・iTEP B1）" },
     level: "solid",
     description:
       "Kemampuan bahasa Inggris tingkat menengah (CEFR B1 / iTEP Essential & TOEFL Prediction 477) untuk membaca dokumentasi teknis dan komunikasi.",
@@ -213,6 +232,7 @@ export const skillProfile: Skill[] = [
   {
     id: "model-training",
     label: "Pre-training & Fine-tuning Model (PyTorch/TensorFlow)",
+    labels: { en: "Model pre-training & fine-tuning (PyTorch/TensorFlow)", ja: "モデルの事前学習・ファインチューニング（PyTorch／TensorFlow）" },
     level: "belum",
     description:
       "Melatih model deep learning dari nol atau fine-tuning bobot model menggunakan PyTorch, TensorFlow, CUDA.",
@@ -229,6 +249,7 @@ export const skillProfile: Skill[] = [
   {
     id: "data-engineering",
     label: "Big Data Engineering",
+    labels: { ja: "ビッグデータ基盤" },
     level: "belum",
     description:
       "Pipeline big data dan ETL skala besar menggunakan Apache Spark, Kafka, Airflow, Hadoop, atau Snowflake.",

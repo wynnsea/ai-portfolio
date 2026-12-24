@@ -29,21 +29,22 @@ export function BlogList({ posts, startIndex = 0 }: { posts: Post[]; startIndex?
       }}
       onMouseLeave={() => setActive(null)}
     >
-      <ul className="border-t border-line">
+      <ul className="space-y-3">
         {posts.map((post, i) => (
           <motion.li
             key={post.slug}
-            initial={{ opacity: 0, y: 40 }}
-            whileInView={{ opacity: 1, y: 0 }}
+            // Baris hanyut masuk bergantian dari kiri & kanan
+            initial={{ opacity: 0, x: i % 2 ? 60 : -60, y: 30 }}
+            whileInView={{ opacity: 1, x: 0, y: 0 }}
             viewport={{ once: true, amount: 0.4 }}
-            transition={{ duration: 0.9, ease, delay: i * 0.06 }}
+            transition={{ type: "spring", stiffness: 60, damping: 15, delay: i * 0.05 }}
             onMouseEnter={() => setActive(i)}
-            className="border-b border-line"
+            className="sea-glass rounded-[1.75rem] md:rounded-full"
           >
             <Link
               href={href(`/blog/${post.slug}`)}
-              className={`group grid grid-cols-[auto_1fr_auto] items-center gap-4 py-7 transition-opacity duration-500 md:grid-cols-12 md:gap-6 md:py-9 ${
-                active !== null && active !== i ? "md:opacity-30" : ""
+              className={`group grid grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-5 transition-opacity duration-500 md:grid-cols-12 md:gap-6 md:px-8 md:py-6 ${
+                active !== null && active !== i ? "md:opacity-40" : ""
               }`}
             >
               <span className="text-xs text-secondary md:col-span-1">{String(startIndex + i + 1).padStart(2, "0")}</span>

@@ -5,12 +5,14 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
+import { ArrowUp } from "lucide-react";
 import { useLenis } from "lenis/react";
 import { site } from "@/lib/site";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import { useIntro } from "@/components/providers/intro-provider";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { Bubbles } from "@/components/ocean/sea-fx";
 import { isHomePath } from "@/lib/i18n/config";
 import { fmt } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n";
@@ -92,7 +94,32 @@ export function Navbar() {
       window.removeEventListener("scroll", onScroll);
     };
   }, []);
-  const showBar = !hidden || open;
+  // Homepage desktop: setelah hero lewat, navbar pindah jadi dock di bawah layar (seperti papan di dermaga)
+  const [pastHero, setPastHero] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onMq = () => setDesktop(mq.matches);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setPastHero(window.scrollY > window.innerHeight * 0.8);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    onMq();
+    update();
+    mq.addEventListener("change", onMq);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      mq.removeEventListener("change", onMq);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, []);
+  const docked = isHome && desktop && pastHero && done;
+  const showBar = (!hidden || open) && !docked;
 
   // Di halaman utama: smooth scroll ke section. Di halaman lain: navigasi biasa ke "/#section".
   const go = (hash: string) => (e: React.MouseEvent) => {
@@ -127,20 +154,21 @@ export function Navbar() {
   }, [open, lenis]);
 
   return (
+    <>
     <motion.header
       initial={{ y: -40, opacity: 0 }}
       animate={done ? { y: 0, opacity: 1 } : undefined}
       transition={{ duration: 0.8, ease, delay: 0.5 }}
       // HP & tablet: bar penuh selebar layar. Desktop (≥1024px): pil yang memakai kontainer
       // konten utama (max-w-7xl, px-6, lg:pl-24) supaya tepinya sejajar dengan isi section.
-      className="pointer-events-none fixed inset-x-0 top-0 z-50 lg:pt-4"
+      className="sea-ink pointer-events-none fixed inset-x-0 top-0 z-50 lg:pt-4"
     >
       <div className="lg:mx-auto lg:max-w-7xl lg:px-6 lg:pl-24">
       <motion.nav
         animate={{ y: showBar ? 0 : -110, opacity: showBar ? 1 : 0 }}
         transition={{ duration: 0.45, ease }}
-        className={`pointer-events-auto flex w-full items-center justify-between gap-6 border-b border-line/80 px-6 py-3 backdrop-blur-md transition-colors md:py-4 lg:rounded-full lg:border-0 lg:bg-white/80 lg:py-4 lg:pl-10 lg:pr-8 lg:shadow-[0_14px_40px_-18px_rgba(42,86,119,0.45)] lg:ring-1 lg:ring-line/80 ${
-          open ? "bg-white" : "bg-white/85"
+        className={`pointer-events-auto flex w-full items-center justify-between gap-6 border-b border-line/80 px-6 py-3 backdrop-blur-md transition-colors md:py-4 lg:rounded-full lg:border-0 lg:bg-white lg:py-4 lg:pl-10 lg:pr-8 lg:shadow-[0_14px_40px_-18px_rgba(0,0,0,0.6)] lg:ring-1 lg:ring-line/80 ${
+          open ? "bg-deep/95" : "bg-white"
         }`}
       >
         <div className="flex min-w-0 items-center gap-6 xl:gap-10">
@@ -158,7 +186,7 @@ export function Navbar() {
               height={210}
               priority
               unoptimized
-              className="h-8 w-auto md:h-9"
+              className="h-8 w-auto brightness-0 invert md:h-9"
             />
           </Link>
           {/* Menu lengkap hanya di layar lebar (≥1024px) agar 5 item muat tanpa terpotong */}
@@ -239,9 +267,10 @@ export function Navbar() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.98 }}
             transition={{ duration: 0.35, ease }}
-            className="pointer-events-auto flex h-[calc(100svh-4rem)] origin-top flex-col overflow-y-auto bg-white px-6 pb-8 md:h-[calc(100svh-4.5rem)] lg:hidden"
+            className="sea-panel pointer-events-auto relative flex h-[calc(100svh-4rem)] origin-top flex-col overflow-y-auto px-6 pb-8 md:h-[calc(100svh-4.5rem)] lg:hidden"
           >
-            <ul className="flex-1 pt-2">
+            <Bubbles count={6} height="95svh" />
+            <ul className="relative flex-1 pt-2">
               {[...site.nav, { label: t.nav.contact, href: "#contact" }].map((item, i) => (
                 <motion.li
                   key={item.href}
@@ -257,7 +286,9 @@ export function Navbar() {
                     className={`flex items-center justify-between py-4 text-2xl tracking-tight md:py-5 md:text-3xl ${current === item.href ? "font-normal" : "font-light"}`}
                   >
                     <span className="flex items-center gap-3">
-                      {current === item.href && <span aria-hidden className="size-2 rounded-full bg-accent" />}
+                      {current === item.href && (
+                        <span aria-hidden className="size-2 rounded-full bg-lantern shadow-[0_0_10px_2px_rgba(255,176,103,0.7)]" />
+                      )}
                       {label(item.href, item.label)}
                     </span>
                     <span aria-hidden className="text-base text-secondary">
@@ -272,7 +303,7 @@ export function Navbar() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.35 }}
-              className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+              className="relative mt-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <LanguageSwitcher hash={current} placement="up" onNavigate={() => setOpen(false)} />
               <a href={`mailto:${settings.email}`} className="text-sm text-secondary underline-offset-4 hover:underline">
@@ -290,5 +321,59 @@ export function Navbar() {
         )}
       </AnimatePresence>
     </motion.header>
+
+    {/* Dock bawah (homepage, desktop, setelah hero): menu section + kembali ke atas. Palet laut. */}
+    <AnimatePresence>
+      {docked && (
+        <motion.nav
+          key="dock"
+          aria-label={t.nav.dockAria}
+          initial={{ y: 90, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: 90, opacity: 0 }}
+          transition={{ duration: 0.6, ease }}
+          className="sea-ink fixed inset-x-0 bottom-5 z-50 flex justify-center px-6"
+        >
+          <div className="flex items-center gap-1 rounded-full bg-white p-1.5 font-sans text-[13px] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.8)] ring-1 ring-line backdrop-blur-md">
+            {[...site.nav, { label: t.nav.contact, href: "#contact" }].map((item) => {
+              const isActive = current === item.href;
+              return (
+                <Link
+                  key={item.href}
+                  href={href(`/${item.href}`)}
+                  onClick={go(item.href)}
+                  aria-current={isActive ? "location" : undefined}
+                  className={`relative whitespace-nowrap rounded-full px-3.5 py-2 transition-colors duration-500 xl:px-4 ${
+                    isActive ? "text-primary" : "text-secondary hover:text-primary"
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="dock-active"
+                      transition={{ duration: 0.6, ease }}
+                      className="absolute inset-0 -z-10 rounded-full bg-tertiary ring-1 ring-line"
+                    >
+                      {/* Titik lentera di atas menu aktif */}
+                      <span aria-hidden className="absolute -top-1 left-1/2 size-1.5 -translate-x-1/2 rounded-full bg-lantern shadow-[0_0_10px_2px_rgba(255,176,103,0.7)]" />
+                    </motion.span>
+                  )}
+                  {label(item.href, item.label)}
+                </Link>
+              );
+            })}
+            <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+            <button
+              type="button"
+              onClick={() => lenis?.scrollTo(0, { duration: 1.6 })}
+              aria-label={t.nav.backToTop}
+              className="grid size-9 place-items-center rounded-full text-secondary transition-colors hover:bg-tertiary hover:text-primary"
+            >
+              <ArrowUp aria-hidden className="size-4" strokeWidth={1.8} />
+            </button>
+          </div>
+        </motion.nav>
+      )}
+    </AnimatePresence>
+    </>
   );
 }

@@ -7,14 +7,17 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Check, ClipboardPaste, Loader2, Sparkles, TriangleAlert, X } from "lucide-react";
 import type { JobMatchResult } from "@/lib/ai/types";
 import { SAMPLE_JOBS } from "@/lib/ai/samples";
+import { Caustics } from "@/components/ocean/sea-fx";
+import { SCORE_CENTER, Sonar, type SonarHandle } from "@/components/ai/sonar";
+import { Swap } from "@/components/motion/presence";
+import { useReduced } from "@/components/motion/use-reduced";
 import { Reveal } from "@/components/motion/reveal";
 import { SampleJobPicker } from "@/components/ai/sample-job-picker";
 import { Typewriter } from "@/components/ai/typewriter";
 import { JobMatchHeader } from "@/components/section-headers";
-import { Wave } from "@/components/wave";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useSiteSettings } from "@/components/providers/site-settings-provider";
-import { fmt } from "@/lib/i18n/format";
+import { fmt, fmtCount } from "@/lib/i18n/format";
 import type { Dictionary } from "@/lib/i18n";
 
 type JmText = Dictionary["jobMatch"];
@@ -28,7 +31,6 @@ const MAX_CHARS = 6000; // sama dengan batas di /api/job-match
 
 // Contoh yang langsung tampil sebagai tombol cepat (sisanya lewat "Contoh lain")
 const QUICK_SAMPLE_IDS = ["junior-ai", "fullstack-ai", "senior-ml", "perawat"];
-const quickSamples = QUICK_SAMPLE_IDS.map((id) => SAMPLE_JOBS.find((j) => j.id === id)).filter((j) => j !== undefined);
 
 function verdict(score: number, t: JmText): string {
   if (score >= 75) return t.verdictHigh;
@@ -63,13 +65,17 @@ function ScoreRing({ score, label }: { score: number; label: string }) {
           transition={{ duration: 1.4, ease }}
         />
       </svg>
+      {/* Titik merah dari sonar kini menandai ujung skor */}
+      <motion.span aria-hidden className="absolute inset-0" initial={{ rotate: 0 }} animate={{ rotate: score * 3.6 }} transition={{ duration: 1.4, ease }}>
+        <span className="absolute left-1/2 top-[9.6px] size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-buoy shadow-[0_0_14px_2px_var(--color-buoy)]" />
+      </motion.span>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
           <p className="text-4xl font-[250] tracking-tight">
             {score}
-            <span className="text-xl text-white/60">%</span>
+            <span className="text-xl text-white/70">%</span>
           </p>
-          <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">{label}</p>
+          <p className="text-[10px] uppercase tracking-[0.2em] text-white/70">{label}</p>
         </div>
       </div>
     </div>
@@ -82,7 +88,7 @@ function UnsureRing({ label }: { label: string }) {
     <div className="grid size-36 shrink-0 place-items-center rounded-full border-[7px] border-dashed border-white/15 text-center">
       <div>
         <p className="text-4xl font-[250] tracking-tight">?</p>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">{label}</p>
+        <p className="text-[10px] uppercase tracking-[0.2em] text-white/70">{label}</p>
       </div>
     </div>
   );
@@ -104,7 +110,7 @@ function IdlePreview({ t }: { t: JmText }) {
           <Sparkles className="size-5 text-accent" />
         </span>
         <p className="mt-4 text-lg font-light">{t.idleTitle}</p>
-        <p className="mt-2 text-sm leading-relaxed text-white/55">{t.idleBody}</p>
+        <p className="mt-2 text-sm leading-relaxed text-white/70">{t.idleBody}</p>
       </div>
     </motion.div>
   );
@@ -118,22 +124,30 @@ export function JobMatchSection() {
   const [result, setResult] = useState<JobMatchResult | null>(null);
   const [error, setError] = useState("");
   const [pickedId, setPickedId] = useState<string | null>(null);
+  // Jumlah syarat cocok; terisi begitu jawaban datang, saat titik merah sedang dimunculkan
+  const [found, setFound] = useState(0);
   const resultRef = useRef<HTMLDivElement>(null);
+  const sonarRef = useRef<SonarHandle>(null);
   const lenis = useLenis();
   const { lang, t: dict, href } = useI18n();
   const t = dict.jobMatch;
   const ownerName = useSiteSettings().name;
   const steps = t.steps;
+  const quickSamples = SAMPLE_JOBS[lang].filter((job) => QUICK_SAMPLE_IDS.includes(job.id));
   const howItWorks = t.howItWorks.map((item, i) => ({ ...item, no: String(i + 1).padStart(2, "0") }));
 
   // Rincian (skill cocok, gap, project) hanya untuk lowongan yang dinilai: sebidang dan datanya cukup
   const judged = !!result && !result.outOfField && !result.lowConfidence;
+  // Hasil "keluar" dari titik merah hanya kalau memang ada yang ketemu
+  const reduced = useReduced();
+  const fromDot = !reduced && judged && result.matched.length > 0;
   const canAnalyze = jd.trim().length >= 20 && status !== "loading";
 
   async function analyze() {
     if (!canAnalyze) return;
     setStatus("loading");
     setStep(0);
+    setFound(0);
     setError("");
     // Layar sempit: panel hasil ada di bawah input, jadi bawa pengunjung ke sana
     if (resultRef.current && !window.matchMedia("(min-width: 1024px)").matches) {
@@ -149,11 +163,21 @@ export function JobMatchSection() {
         body: JSON.stringify({ jd, lang }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      if (!res.ok) {
+        setError(data.error ?? t.failed);
+        setStatus("error");
+        return;
+      }
+      // Titik merah per syarat yang cocok, lalu zoom ke titik terakhir (lihat sonar.tsx). Tidak ada yang cocok = tanpa titik
+      const matched: string[] = data.outOfField || data.lowConfidence ? [] : data.matched;
+      setFound(matched.length);
+      // Label titik cukup nama pendeknya ("RAG", bukan "RAG (Retrieval-…)"); rinciannya ada di hasil
+      await sonarRef.current?.reveal(matched.map((label) => label.replace(/\s*[（(].*$/, "")));
       setResult(data);
       setStatus("done");
-    } catch (e) {
-      setError(e instanceof Error && e.message ? e.message : t.failed);
+    } catch {
+      // Jaringan putus: pesan bawaan browser ("Failed to fetch") tidak ditampilkan
+      setError(dict.common.connectionError);
       setStatus("error");
     } finally {
       clearInterval(timer);
@@ -173,8 +197,7 @@ export function JobMatchSection() {
   }
 
   return (
-    <section id="job-match" className="relative overflow-hidden bg-tertiary py-28 md:py-40">
-      <Wave from="white" />
+    <section id="job-match" className="sea-ink relative overflow-hidden py-28 md:py-40">
       {/* Kanji 適合 ("cocok") di latar */}
       <span
         aria-hidden
@@ -191,14 +214,22 @@ export function JobMatchSection() {
           description={t.description}
         />
 
-        {/* Cara kerja */}
+        {/* Cara kerja: tiga pelampung yang dihubungkan satu arus */}
         <Reveal delay={0.15}>
-          <ol className="mt-12 grid gap-px overflow-hidden rounded-2xl bg-line sm:grid-cols-3">
-            {howItWorks.map((item) => (
-              <li key={item.no} className="bg-white p-5 md:p-6">
-                <p className="font-jp text-xs text-secondary">{item.no}</p>
-                <p className="mt-3 text-base font-medium tracking-tight">{item.title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-secondary">{item.desc}</p>
+          <ol className="relative mt-16 grid gap-10 sm:grid-cols-3 sm:gap-6">
+            <svg aria-hidden viewBox="0 0 900 60" preserveAspectRatio="none" className="absolute inset-x-[10%] top-2 hidden h-12 w-[80%] text-accent/40 sm:block">
+              <path d="M0 30 C 75 0, 150 60, 225 30 S 375 0, 450 30 S 600 60, 675 30 S 825 0, 900 30" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="6 8" vectorEffect="non-scaling-stroke" />
+            </svg>
+            {howItWorks.map((item, i) => (
+              <li key={item.no} className="relative flex flex-col items-center text-center">
+                <span
+                  className="sea-float grid size-16 place-items-center rounded-full bg-[radial-gradient(circle_at_35%_28%,rgb(167_216_242/0.4),rgb(8_24_38/0.9)_68%)] font-jp text-sm text-foam shadow-[0_0_30px_-6px_rgba(167,216,242,0.5)] ring-1 ring-foam/25"
+                  style={{ animationDelay: `${-i * 2}s` }}
+                >
+                  {item.no}
+                </span>
+                <p className="mt-5 text-base font-medium tracking-tight">{item.title}</p>
+                <p className="mt-1 max-w-xs text-sm leading-relaxed text-secondary">{item.desc}</p>
               </li>
             ))}
           </ol>
@@ -206,9 +237,9 @@ export function JobMatchSection() {
 
         {/* Meja kerja: input kiri, hasil kanan */}
         <Reveal delay={0.2}>
-          <div className="mt-6 grid overflow-hidden rounded-3xl shadow-[0_40px_100px_-40px_rgba(42,86,119,0.55)] ring-1 ring-line lg:grid-cols-12">
+          <div className="sea-glass mt-14 grid overflow-hidden rounded-[2.5rem] p-2 lg:grid-cols-12">
             {/* Input */}
-            <div className="flex flex-col bg-linear-to-b from-white to-tertiary/70 p-5 sm:p-7 lg:col-span-5">
+            <div className="flex flex-col p-4 sm:p-6 lg:col-span-5">
               <div className="flex items-center justify-between gap-3">
                 <label htmlFor="jd" className="text-xs uppercase tracking-[0.2em] text-secondary">
                   {t.inputLabel}
@@ -258,14 +289,14 @@ export function JobMatchSection() {
                   rows={10}
                   className="block h-full min-h-60 w-full resize-none rounded-2xl bg-transparent p-4 pb-9 text-sm leading-relaxed outline-none placeholder:text-secondary/50"
                 />
-                <span className="pointer-events-none absolute bottom-3 right-4 text-[10px] tabular-nums text-secondary/60">
+                <span className="pointer-events-none absolute bottom-3 right-4 text-[10px] tabular-nums text-secondary">
                   {jd.length.toLocaleString(lang)} / {MAX_CHARS.toLocaleString(lang)}
                 </span>
               </div>
 
               {/* Contoh cepat */}
               <div className="mt-4">
-                <p className="text-[10px] uppercase tracking-[0.2em] text-secondary/80">{t.tryExample}</p>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-secondary">{t.tryExample}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {quickSamples.map((job) => (
                     <button
@@ -301,7 +332,7 @@ export function JobMatchSection() {
                 type="button"
                 onClick={analyze}
                 disabled={!canAnalyze}
-                className="group mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-br from-primary to-[#1d4260] text-sm font-medium text-white shadow-[0_14px_30px_-14px_rgba(29,66,96,0.9)] transition-[filter,transform,opacity] hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-35 disabled:shadow-none"
+                className="sea-keep group mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-linear-to-br from-primary to-[#1d4260] text-sm font-medium text-white shadow-[0_14px_30px_-14px_rgba(29,66,96,0.9)] transition-[filter,transform,opacity] hover:brightness-110 active:scale-[0.99] disabled:pointer-events-none disabled:opacity-35 disabled:shadow-none"
               >
                 {status === "loading" ? (
                   <>
@@ -314,62 +345,63 @@ export function JobMatchSection() {
                   </>
                 )}
               </button>
-              <p className="mt-3 text-center text-[11px] text-secondary/80">
+              <p className="mt-3 text-center text-[11px] text-secondary">
                 {t.hint}
               </p>
             </div>
 
             {/* Hasil */}
-            <div ref={resultRef} className="relative overflow-hidden bg-linear-to-br from-primary via-[#244c6b] to-[#183a55] p-5 text-white sm:p-8 lg:col-span-7">
-              {/* Pola grid tipis + cahaya */}
-              <div
-                aria-hidden
-                className="pointer-events-none absolute inset-0 opacity-[0.07] [background-image:linear-gradient(white_1px,transparent_1px),linear-gradient(90deg,white_1px,transparent_1px)] [background-size:28px_28px]"
-              />
-              <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-72 rounded-full bg-accent/20 blur-3xl" />
+            <div ref={resultRef} className="sea-keep relative overflow-hidden rounded-[2.1rem] sonar-screen p-5 text-white ring-1 ring-white/10 sm:p-8 lg:col-span-7">
+              {/* Layar sonar: menyapu saat mencari, titik merah saat ketemu, lalu zoom ke hasil */}
+              <Sonar ref={sonarRef} state={status === "loading" ? "scan" : status === "idle" ? "idle" : "rest"} />
+              <Caustics className={`transition-opacity duration-700 ${status === "idle" ? "opacity-20" : "opacity-10"}`} />
 
               <div className="relative h-full" aria-live="polite">
                 <AnimatePresence mode="wait">
                   {status === "idle" && <IdlePreview t={t} />}
 
                   {status === "loading" && (
-                    <motion.div key="loading" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex min-h-105 flex-col justify-center">
-                      <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.working}</p>
-                      <ol className="mt-6 space-y-4">
-                        {steps.map((label, i) => {
-                          const state = i < step ? "done" : i === step ? "current" : "pending";
-                          return (
-                            <li key={label} className="flex items-center gap-4">
-                              <span
-                                className={`grid size-8 shrink-0 place-items-center rounded-full ring-1 transition-colors ${
-                                  state === "done"
-                                    ? "bg-accent text-primary ring-accent"
-                                    : state === "current"
-                                      ? "bg-white/10 text-white ring-white/40"
-                                      : "text-white/30 ring-white/15"
-                                }`}
-                              >
-                                {state === "done" ? (
-                                  <Check className="size-4" strokeWidth={2.5} />
-                                ) : state === "current" ? (
-                                  <Loader2 className="size-4 animate-spin" />
-                                ) : (
-                                  <span className="text-xs">{i + 1}</span>
-                                )}
-                              </span>
-                              <span className={`text-sm md:text-base ${state === "pending" ? "text-white/35" : "text-white"}`}>{label}</span>
-                            </li>
-                          );
-                        })}
-                      </ol>
-                      <div className="mt-8 h-1 overflow-hidden rounded-full bg-white/10">
-                        <motion.div
-                          className="h-full rounded-full bg-linear-to-r from-white to-accent"
-                          initial={{ width: "8%" }}
-                          animate={{ width: `${((step + 1) / STEP_COUNT) * 92}%` }}
-                          transition={{ duration: 0.8, ease }}
-                        />
-                      </div>
+                    <motion.div
+                      key="loading"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.25 }}
+                      className="flex h-full min-h-105 flex-col justify-between"
+                    >
+                      <Swap id={found ? "found" : "scan"}>
+                        <p className="flex items-center gap-2.5 text-xs uppercase tracking-[0.2em] text-white/80">
+                          <span
+                            aria-hidden
+                            className={`size-2 rounded-full ${found ? "bg-buoy shadow-[0_0_12px_2px_var(--color-buoy)]" : "animate-pulse bg-accent"}`}
+                          />
+                          {found ? fmtCount(t.found, found) : t.working}
+                        </p>
+                      </Swap>
+                      {/* Langkah yang sedang berjalan cukup satu baris, supaya layar sonar tetap terlihat */}
+                      <motion.div animate={{ opacity: found ? 0 : 1 }} transition={{ duration: 0.3 }}>
+                        <Swap id={String(step)}>
+                          <p className="flex items-baseline gap-3 text-sm md:text-base">
+                            <span className="font-sans text-xs tabular-nums text-white/70">
+                              {step + 1}/{STEP_COUNT}
+                            </span>
+                            {steps[step]}
+                          </p>
+                        </Swap>
+                        <div aria-hidden className="mt-4 flex gap-1.5">
+                          {steps.map((label, i) => (
+                            <span key={label} className="h-1 flex-1 overflow-hidden rounded-full bg-white/15">
+                              <motion.span
+                                className="block h-full origin-left rounded-full bg-accent"
+                                initial={{ scaleX: 0 }}
+                                animate={{ scaleX: i <= step ? 1 : 0 }}
+                                // Langkah terakhir menunggu jawaban, jadi terisi lebih pelan
+                                transition={{ duration: i === STEP_COUNT - 1 ? 5 : STEP_MS / 1000, ease: "easeOut" }}
+                              />
+                            </span>
+                          ))}
+                        </div>
+                      </motion.div>
                     </motion.div>
                   )}
 
@@ -388,7 +420,18 @@ export function JobMatchSection() {
                   )}
 
                   {status === "done" && result && (
-                    <motion.div key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }} className="space-y-7">
+                    // Ada yang ketemu: hasil terbuka melingkar dari titik merah yang baru di-zoom (pusat lingkaran skor)
+                    <motion.div
+                      key="done"
+                      initial={fromDot ? { opacity: 0, clipPath: `circle(${SCORE_CENTER - 8}px at ${SCORE_CENTER}px ${SCORE_CENTER}px)` } : { opacity: 0, y: 12 }}
+                      animate={
+                        fromDot
+                          ? { opacity: 1, clipPath: `circle(1600px at ${SCORE_CENTER}px ${SCORE_CENTER}px)`, transitionEnd: { clipPath: "none" } }
+                          : { opacity: 1, y: 0 }
+                      }
+                      transition={fromDot ? { opacity: { duration: 0.35 }, clipPath: { duration: 1.5, ease: [0.5, 0, 0.3, 1] } } : { duration: 0.5, ease }}
+                      className="space-y-7"
+                    >
                       <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                         {result.outOfField ? (
                           <UnsureRing label={t.outOfField} />
@@ -418,7 +461,7 @@ export function JobMatchSection() {
                       {judged && (
                         <div className="grid gap-6 rounded-2xl bg-white/5 p-5 ring-1 ring-white/10 sm:grid-cols-2">
                           <div>
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.matched}</p>
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/70">{t.matched}</p>
                             <ul className="mt-3 flex flex-wrap gap-2">
                               {result.matched.length ? (
                                 result.matched.map((s) => (
@@ -427,12 +470,12 @@ export function JobMatchSection() {
                                   </li>
                                 ))
                               ) : (
-                                <li className="text-sm text-white/50">{t.none}</li>
+                                <li className="text-sm text-white/70">{t.none}</li>
                               )}
                             </ul>
                           </div>
                           <div>
-                            <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.missing}</p>
+                            <p className="text-xs uppercase tracking-[0.2em] text-white/70">{t.missing}</p>
                             <ul className="mt-3 flex flex-wrap gap-2">
                               {result.missing.length ? (
                                 result.missing.map((s) => (
@@ -441,7 +484,7 @@ export function JobMatchSection() {
                                   </li>
                                 ))
                               ) : (
-                                <li className="text-sm text-white/50">{t.noneMissing}</li>
+                                <li className="text-sm text-white/70">{t.noneMissing}</li>
                               )}
                             </ul>
                           </div>
@@ -450,7 +493,7 @@ export function JobMatchSection() {
 
                       {result.projects.length > 0 && (
                         <div>
-                          <p className="text-xs uppercase tracking-[0.2em] text-white/50">{t.relevant}</p>
+                          <p className="text-xs uppercase tracking-[0.2em] text-white/70">{t.relevant}</p>
                           <ul className="mt-3 grid gap-2">
                             {result.projects.map((p) => (
                               <li key={p.slug}>
@@ -460,9 +503,9 @@ export function JobMatchSection() {
                                 >
                                   <span>
                                     <span className="block text-sm">{p.title}</span>
-                                    <span className="block text-xs text-white/55">{p.reason}</span>
+                                    <span className="block text-xs text-white/70">{p.reason}</span>
                                   </span>
-                                  <ArrowUpRight className="size-4 shrink-0 text-white/60 transition-transform duration-500 ease-expo group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
+                                  <ArrowUpRight className="size-4 shrink-0 text-white/70 transition-transform duration-500 ease-expo group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-white" />
                                 </Link>
                               </li>
                             ))}
@@ -470,7 +513,7 @@ export function JobMatchSection() {
                         </div>
                       )}
 
-                      <p className="text-xs text-white/40">
+                      <p className="text-xs text-white/65">
                         {result.source === "ai"
                           ? fmt(t.sourceAi, { name: ownerName })
                           : t.sourceFallback}

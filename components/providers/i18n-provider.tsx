@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo } from "react";
+import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { getDictionary, localeMeta, localePath, splitLocale, type Dictionary, type Locale } from "@/lib/i18n";
+import { defaultLocale, getDictionary, localeMeta, localePath, splitLocale, type Dictionary, type Locale } from "@/lib/i18n";
 
 type I18nValue = {
   lang: Locale;
@@ -13,13 +13,17 @@ type I18nValue = {
 
 const I18nContext = createContext<I18nValue | null>(null);
 
+const noop = () => () => {};
+
 /**
  * Bahasa aktif untuk komponen client. Di layout [lang] diisi dari params;
- * di halaman 404 root (tanpa params) bahasa dibaca dari URL browser.
+ * di halaman 404 root (tanpa params) bahasa dibaca dari URL browser. HTML 404 dibuat sekali dalam bahasa default,
+ * jadi render pertama di browser harus sama dulu, baru berganti bahasa (kalau tidak: error hydration).
  */
 export function I18nProvider({ lang, children }: { lang?: Locale; children: React.ReactNode }) {
   const pathname = usePathname();
-  const active = lang ?? splitLocale(pathname ?? "/").lang;
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
+  const active = lang ?? (hydrated ? splitLocale(pathname ?? "/").lang : defaultLocale);
   const value = useMemo<I18nValue>(
     () => ({ lang: active, t: getDictionary(active), href: (path) => localePath(active, path) }),
     [active],

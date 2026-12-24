@@ -41,7 +41,7 @@ type WaveProps = {
 
 export function Wave({ from, className = "", dolphins = true }: WaveProps) {
   return (
-    <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-0 h-14 overflow-hidden md:h-24 ${className}`}>
+    <div aria-hidden className={`pointer-events-none absolute inset-x-0 top-0 z-0 h-14 overflow-hidden [contain:layout_paint] md:h-24 ${className}`}>
       {layers.map((layer, i) => (
         <svg
           key={i}
