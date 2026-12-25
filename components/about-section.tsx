@@ -130,8 +130,8 @@ export function AboutSection({ settings, lang = "id" }: { settings?: SiteSetting
                       {/* Kilau pantulan di permukaan gelembung */}
                       <span aria-hidden className="absolute left-[18%] top-[12%] h-[14%] w-[26%] -rotate-[28deg] rounded-full bg-foam/30 blur-[3px]" />
                       <span className="relative flex flex-col items-center gap-2 px-4">
-                        <span className="font-jp text-4xl text-foam transition-colors duration-500 group-hover:text-accent md:text-6xl">{it.jp}</span>
-                        <span className="text-xs text-secondary md:text-sm">{t.interests[i] ?? it.label}</span>
+                        <span className="font-jp text-4xl text-foam transition-colors duration-500 group-hover:text-accent lg:text-6xl">{it.jp}</span>
+                        <span className="text-xs text-secondary lg:text-sm">{t.interests[i] ?? it.label}</span>
                       </span>
                     </div>
                   </div>

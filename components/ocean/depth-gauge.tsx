@@ -3,17 +3,17 @@
 /*
  * Pengukur kedalaman di sisi kiri (desktop): angka meter, nama zona laut, dan penanda di jalur vertikal.
  * Nilainya dihitung dengan diveState() yang sama dengan adegan 3D, jadi angka selalu cocok dengan apa yang terlihat.
- * Diperbarui langsung ke DOM (tanpa re-render React) saat scroll, dan hanya lewat transform & opacity.
+ * - Jalurnya selalu penuh dari awal sampai akhir halaman: di homepage sampai dasar Palung Mariana, di halaman lain sampai
+ *   dasar lautnya sendiri. Garis kecilnya = batas zona yang dilewati halaman itu
+ * - Saat pindah halaman angkanya ikut berenang bersama kamera, bukan meloncat
+ * - Diperbarui langsung ke DOM (tanpa re-render React) saat scroll, dan hanya lewat transform & opacity
  */
 
 import { useEffect, useRef } from "react";
-import { diveState, MAX_METERS, zoneFor, type Zone } from "@/components/ocean/dive";
+import { TRAVEL, ZONE_MARKS, diveRange, diveState, heightAt, mixDive, smooth, zoneFor, type DiveState, type Zone } from "@/components/ocean/dive";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { scrollTop } from "@/lib/scroll";
 
-// Batas zona (meter) → posisi di jalur (kebalikan rumus meter di dive.ts)
-const toTrack = (m: number) => Math.pow(Math.max(0, m - 12) / (MAX_METERS - 12), 1 / 1.6);
-const MARKS = [200, 1000, 4000];
 /** Panjang jalur (vh) */
 const TRACK = 38;
 
@@ -25,21 +25,37 @@ const write = (el: HTMLElement | null, text: string) => {
   if (el?.firstChild) el.firstChild.nodeValue = text;
 };
 
-export function DepthGauge({ start }: { start: number | null }) {
+export function DepthGauge({
+  start,
+  page,
+}: {
+  /** Kedalaman awal halaman (y); null = homepage, mulai di atas air */
+  start: number | null;
+  /** Penanda halaman aktif */
+  page: string;
+}) {
   const { t, lang } = useI18n();
   const rootRef = useRef<HTMLDivElement>(null);
   const meterRef = useRef<HTMLSpanElement>(null);
   const zoneRef = useRef<HTMLSpanElement>(null);
   const dotRef = useRef<HTMLSpanElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
+  const marksRef = useRef<HTMLSpanElement>(null);
+  /** Yang sedang tampil: titik berangkat saat pindah halaman */
+  const shown = useRef<DiveState | null>(null);
   const zones = t.dive.zones;
 
   useEffect(() => {
     let lastZone: Zone | null = null;
     let lastMeters = -1;
     let max = 1;
+    let raf = 0;
+    const from = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? null : shown.current;
+    const left = performance.now();
     const update = () => {
-      const st = diveState(scrollTop(), window.innerHeight, max, start);
+      const goal = diveState(scrollTop(), window.innerHeight, max, start);
+      const way = from ? Math.min(1, (performance.now() - left) / 1000 / TRAVEL) : 1;
+      const st = (shown.current = from && way < 1 ? mixDive(from, goal, smooth(way)) : goal);
       const root = rootRef.current;
       if (!root) return;
       root.style.opacity = String(Math.min(1, Math.max(0, (st.hero - 0.5) * 2.5)));
@@ -47,12 +63,23 @@ export function DepthGauge({ start }: { start: number | null }) {
       if (meters !== lastMeters) write(meterRef.current, (lastMeters = meters).toLocaleString(lang));
       const z = zoneFor(st.meters);
       if (z !== lastZone) write(zoneRef.current, zones[(lastZone = z)]);
-      dotRef.current?.style.setProperty("transform", `translateY(${st.depth * TRACK}vh)`);
-      fillRef.current?.style.setProperty("transform", `scaleY(${st.depth})`);
+      dotRef.current?.style.setProperty("transform", `translateY(${st.run * TRACK}vh)`);
+      fillRef.current?.style.setProperty("transform", `scaleY(${st.run})`);
+      if (way < 1) {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(update);
+      }
     };
     // Tinggi halaman hanya diukur saat berubah (isi selesai dimuat, pindah halaman, ukuran layar), bukan tiap gulir
     const measure = () => {
       max = document.documentElement.scrollHeight - window.innerHeight;
+      const [top, end] = diveRange(window.innerHeight, max, start);
+      ZONE_MARKS.forEach((m, i) => {
+        const at = (top - heightAt(m)) / Math.max(1e-3, top - end);
+        const mark = marksRef.current?.children[i] as HTMLElement | undefined;
+        mark?.style.setProperty("transform", `translateY(${Math.min(1, Math.max(0, at)) * TRACK}vh)`);
+        mark?.style.setProperty("opacity", at > 0.03 && at < 0.97 ? "1" : "0");
+      });
       update();
     };
     measure();
@@ -61,11 +88,12 @@ export function DepthGauge({ start }: { start: number | null }) {
     const ro = new ResizeObserver(measure);
     ro.observe(document.body);
     return () => {
+      cancelAnimationFrame(raf);
       ro.disconnect();
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", measure);
     };
-  }, [zones, start, lang]);
+  }, [zones, start, page, lang]);
 
   return (
     <div
@@ -76,9 +104,14 @@ export function DepthGauge({ start }: { start: number | null }) {
       <span className="text-[10px] uppercase tracking-[0.3em] text-white/70 [writing-mode:vertical-rl]">{t.dive.label}</span>
       <span className="relative w-px bg-white/15" style={{ height: `${TRACK}vh` }}>
         <span ref={fillRef} className="absolute inset-0 origin-top scale-y-0 bg-gradient-to-b from-accent/70 to-accent/20" />
-        {MARKS.map((m) => (
-          <span key={m} className="absolute -left-1 h-px w-2.5 bg-white/35" style={{ top: `${toTrack(m) * 100}%` }} />
-        ))}
+        <span ref={marksRef}>
+          {ZONE_MARKS.map((m) => (
+            <span
+              key={m}
+              className="absolute -left-1 top-0 h-px w-2.5 bg-white/35 opacity-0 transition-[transform,opacity] duration-1000 ease-expo"
+            />
+          ))}
+        </span>
         {/* Titik tengahnya diatur kelas translate; `transform` dari skrip hanya menggesernya turun */}
         <span ref={dotRef} className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2">
           <span className="absolute -inset-2 animate-ping rounded-full bg-accent/30" />

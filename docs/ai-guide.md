@@ -165,36 +165,45 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
 - Proyek dan produk punya field `kanji` sendiri untuk dekorasi kartu.
 - **Semua halaman publik berada di dalam satu laut.** `SeaBackdrop` (dipasang di `SiteChrome`) menggambar laut 3D di belakang
   halaman dan tidak dimuat ulang saat pindah halaman: kamera "berenang" ke kedalaman halaman berikutnya (`travelTo`).
-  Homepage mulai di atas air lalu menyelam sampai dasar laut di footer. Halaman lain langsung di dalam air dan berakhir di
-  dasar lautnya sendiri. Kedalaman awalnya ada di `diveStart()` (`dive.ts`):
+  Homepage mulai di atas air lalu menyelam sampai titik terdalam **Palung Mariana** (10.935 m) di footer. Halaman lain langsung
+  di dalam air dan berakhir di dasar lautnya sendiri yang lebih dangkal: makin panjang halamannya makin dalam (`diveRange()`),
+  jadi pengukur kedalaman selalu penuh dari atas sampai bawah. Kedalaman awalnya ada di `diveStart()` (`dive.ts`):
 
   | Halaman | Mulai | Suasana |
   |---|---|---|
   | `/` | di atas air | langit, bulan/matahari, lentera, lumba-lumba melompat |
   | `/projects/*` | −6 | tepat di bawah permukaan, bersama lumba-lumba |
   | `/activities*` | −13 | di tengah kawanan ikan |
-  | `/blog/*` | −56 | zona senja: gelap dan tenang untuk membaca |
-  | 404 | dasar laut | kanji 迷 ("tersesat"), angka 0 = gelembung |
+  | `/blog/*` | −34 | zona senja: gelap dan tenang untuk membaca, paus melintas |
+  | 404 | dasar palung | kanji 迷 ("tersesat"), angka 0 = gelembung |
+
+  Zona mengikuti pembagian oseanografi: cahaya (sampai 200 m), senja (1.000 m), batial (4.000 m), abisal (6.000 m), hadal
+  (sampai dasar palung). Cahaya matahari habis di 1.000 m (`sunAt()`); lebih dalam dari itu yang terlihat hanya hewan yang
+  bercahaya sendiri dan yang kena lampu selam. **Penghuni baru ditaruh di zona tempat ia memang hidup**; daftar kedalamannya
+  ada di kepala `ocean-scene.ts` dan `deep-sea.ts`.
 
   | File di `components/ocean/` | Isi |
   |---|---|
   | `sea-backdrop.tsx`, `ocean-world.tsx` | pemasangan, kanvas, loop render, hemat daya |
   | `gpu.ts` | menunggu kartu grafis senggang tanpa membekukan halaman (`gpuIdle`), giliran antar kanvas (`seaReady`) |
-  | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni per kedalaman |
+  | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni dekat permukaan, paus |
+  | `deep-sea.ts`, `deep-life.ts` | penghuni laut dalam & kapan mereka tampil; bentuk siphonophore, gurita dumbo, ikan siput, amphipoda |
+  | `seabed.ts` | dasar laut: Palung Mariana (homepage & 404) dan dataran untuk halaman lain, lengkap dengan lentera batunya |
   | `ocean-shader.ts` | latar tak terhingga: langit, permukaan, bawah air, god rays |
-  | `cetacean.ts` | bentuk, kulit, dan pantulan lumba-lumba & paus (prosedural, tanpa berkas model) |
+  | `cetacean.ts` | pembuat bentuk, kulit, dan pantulan lumba-lumba & paus (prosedural, tanpa berkas model) |
+  | `whale.ts` | bentuk & motif kulit paus bungkuk |
   | `swimmer.ts`, `leap.ts` | cara mereka berenang; jalur bernapas & melompat di hero |
-  | `life.ts` | cipratan air, ikan, salju laut, gelembung, dasar laut |
+  | `life.ts` | cipratan air, ikan (sarden & ikan lentera), salju laut, gelembung |
   | `jelly.ts` | satu model ubur-ubur 3D untuk semua: 6 jenis liar (`JELLY_LOOKS`) dan SEA AI (`SEA_AI_LOOK`) |
-  | `jelly-bloom.ts` | kawanan ubur-ubur liar di laut dalam (y −62 sampai −152), jenis & tempatnya acak tiap kunjungan |
+  | `jelly-bloom.ts` | kawanan ubur-ubur liar di laut dalam (y −50 sampai −114), jenis & tempatnya acak tiap kunjungan |
   | `free-jelly.tsx`, `roam.ts`, `jelly-view.ts` | ubur-ubur SEA AI yang berenang di atas halaman: perilaku, arah renang, dan kanvasnya |
   | `dive.ts` | pemetaan scroll → kedalaman, dipakai adegan **dan** `depth-gauge.tsx` |
   | `surface.tsx`, `sea-fx.tsx` | `Surface` (naik dari kedalaman), `TiltCard`, `Caustics`, `Bubbles`, `Ping` (tanda memuat) |
   | `porthole.tsx`, `iris.tsx` | `Porthole` (gambar besar), `GlassFrame` (foto kecil), `Iris` (gambar terbuka dari tengah) |
   | `ripple-title.tsx`, `dive-line.tsx` | judul halaman yang beriak; tali penyelam untuk isi berurutan di halaman detail |
 
-  - `underBase()` ada dua salinan (`dive.ts` dan `ocean-shader.ts`); harus sama, kalau tidak warna kabut objek tidak
-    menyatu dengan latar.
+  - `underBase()` dan `sunAt()` ada dua salinan (`dive.ts` dan `WATER_GLSL` di `ocean-shader.ts`); harus sama, kalau tidak
+    warna kabut objek tidak menyatu dengan latar.
   - Warna `.ocean-fallback` di `globals.css` diukur dari adegan 3D. Kalau warna langit atau air di shader berubah, ukur ulang,
     termasuk versi layar tegaknya.
   - Kelas CSS: `sea-glass` (panel), `sea-panel` (menu, dialog, chat), `sea-sheet` (artikel panjang), `tide` (pengganti garis
@@ -205,7 +214,10 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   - Lumba-lumba dan paus digerakkan lewat **kepalanya saja** (`follow` untuk jalur pasti, `chase` untuk mengejar titik); badan
     mengikuti jejaknya, jadi jangan memutar mesh-nya langsung. Pemandu berganti peran (beraksi di hero ↔ menemani kamera)
     hanya saat seluruh badannya di dalam air, sedangkan keluarga lumba-lumba tetap di kedalamannya dan tertinggal saat halaman
-    digulir. Setelah mengubah shader kulitnya, naikkan `customProgramCacheKey`.
+    digulir. Setelah mengubah shader kulitnya, naikkan `customProgramCacheKey` (paus: `skin.id`).
+  - **Pausnya paus bungkuk** sepanjang ±18 m, meniru foto pilihan user: sirip dada panjang menggantung, leher putih berlipat,
+    punggung gelap, memenuhi layar. Ia melintas di antara ±60 dan 760 m dan ikut menyelam pelan bersama pengunjung supaya
+    seluruh badannya sempat terlihat (`moveWhale`). Kecerahan kulit putihnya dibatasi supaya teks di atasnya tetap terbaca.
   - **Di dalam `.sea-ink`, `white` berarti kaca gelap.** Untuk putih asli pakai token `foam` (`text-foam`, `ring-foam/20`).
   - Semua section dan halaman berada **langsung di atas laut**, tanpa latar sendiri dan tanpa ombak pemisah. Kelas `sea-ink`
     dipasang di section homepage atau di `<main>` halaman detail. Elemen yang harus tetap berpalet terang diberi `sea-keep`.
@@ -334,7 +346,7 @@ dan rincian hasil terbuka dari sana. Jumlah titik = jumlah syarat yang cocok, ja
 data kurang) tidak ada titik dan tidak ada zoom. Dengan reduced motion hasilnya langsung tampil.
 
 Aturan:
-- Semua section memakai `sea-ink` tanpa latar. Footer (`ContactFooter`) sama di semua halaman: dasar laut, tanpa latar sendiri.
+- Semua section memakai `sea-ink` tanpa latar. Footer (`ContactFooter`) sama di semua halaman: di dasar laut, tanpa latar sendiri.
 - Nomor label dua digit dan berurutan. Urutan saat ini:
 
   | No. | Section | id |
@@ -415,8 +427,9 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Teks yang berubah tiap bingkai (mis. angka meter di `depth-gauge.tsx`) diganti lewat `firstChild.nodeValue`, bukan
   `textContent`: mengosongkan elemen membuat semua aturan `body:has(...)` diperiksa ulang dan ratusan elemen dihitung lagi.
 - Kerja berat WebGL (membuat konteks, menyiapkan shader) dipecah dan diselingi `gpuIdle()`, dan kanvas kedua menunggu
-  `seaReady`. Penghuni laut baru dibuat di `build()` dan ikut digambar sekali di `prepare()` (`ocean-scene.ts`), supaya
-  halaman tidak tersendat saat ia pertama kali masuk layar.
+  `seaReady`. Laut disiapkan dalam dua tahap (`ocean-scene.ts`): `prepare()` untuk yang terlihat dari permukaan, lalu
+  `finish()` untuk paus & laut dalam setelah lautnya tampil. Penghuni baru dibuat di `build()` atau `DeepSea.build()`, supaya ikut
+  dikompilasi dan digambar sekali oleh `warm()`; tanpa itu halaman tersendat saat ia pertama kali masuk layar.
 - Skrip pihak ketiga dimuat saat dibutuhkan (Turnstile: ketika formulir kontak tinggal dua layar lagi).
 - Gambar lokal (`/images/...`) lewat `next/image` **tanpa** `unoptimized` supaya otomatis dikecilkan sesuai `sizes`.
   `unoptimized` hanya untuk URL luar (Supabase Storage). Keluarannya WebP saja (`formats` di `next.config.ts`, keputusan user).

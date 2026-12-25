@@ -3,26 +3,27 @@
  * tidak memperlambat tampilan pertama.
  *
  * Alur kamera (lihat dive.ts): di hero homepage kamera di atas air menghadap bulan; saat digulir, kamera menembus
- * permukaan lalu turun melewati zona cahaya → senja → tengah malam → dasar laut di footer. Halaman lain mulai langsung di
- * dalam air; saat pindah halaman kamera berenang ke kedalaman halaman baru (travelTo).
+ * permukaan lalu turun melewati zona cahaya → senja → batial → abisal → hadal, sampai dasar Palung Mariana di footer. Halaman
+ * lain mulai langsung di dalam air; saat pindah halaman kamera berenang ke kedalaman halaman baru (travelTo).
  *
- * Penghuni per kedalaman (y dunia, 1 = 1 m adegan):
+ * Penghuni dekat permukaan (y dunia, 1 = 1 m adegan; yang lebih dalam ada di deep-sea.ts):
  *   permukaan   lumba-lumba pemandu: muncul bernapas, lalu melompat (hero, jalurnya di leap.ts)
- *   0..−35      lumba-lumba pemandu berenang di sekitar kamera + satu keluarga lumba-lumba melintas, bola ikan sarden
- *   −30..−75    ikan zona senja, paus melintas jauh di kabut
- *   −62..−152   kawanan ubur-ubur bercahaya (jelly-bloom.ts), plankton berkilau
- *   −163        dasar laut, batu, karang lunak bercahaya, lentera batu (tōrō), lampu selam menyala
+ *   0..−34      lumba-lumba pemandu berenang di sekitar kamera + satu keluarga lumba-lumba melintas, bola ikan sarden
+ *   −13..−46    paus bungkuk melintas dan ikut menyelam bersama pengunjung
+ *   semuanya    salju laut (plankton berkilau); lampu selam menyala setelah cahaya matahari habis
  */
 
 import * as THREE from "three";
 import { OCEAN_FRAGMENT, OCEAN_VERTEX } from "@/components/ocean/ocean-shader";
-import { DOLPHIN, WHALE, buildCetacean, reflectionMaterial } from "@/components/ocean/cetacean";
-import { JellyBloom } from "@/components/ocean/jelly-bloom";
+import { DOLPHIN, buildCetacean, growCetacean, reflectionMaterial } from "@/components/ocean/cetacean";
+import { DeepSea } from "@/components/ocean/deep-sea";
 import { APEX, REACH, SHOW, heroPath } from "@/components/ocean/leap";
-import { Bubbles, FishSchool, MarineSnow, Seabed, Splash } from "@/components/ocean/life";
-import { SEABED_Y, diveState, mixDive, underBase, type DiveState } from "@/components/ocean/dive";
+import { Bubbles, FishSchool, MarineSnow, Splash } from "@/components/ocean/life";
+import { RIM_Y, TRAVEL, diveState, mixDive, smooth, sunAt, underBase, type DiveState } from "@/components/ocean/dive";
 import { gpuIdle, wait } from "@/components/ocean/gpu";
+import type { WaterUniforms } from "@/components/ocean/seabed";
 import { Swimmer } from "@/components/ocean/swimmer";
+import { WHALE } from "@/components/ocean/whale";
 import { scrollTop } from "@/lib/scroll";
 
 // Tone mapping sama dengan versi shader lama (1 − e^(−x)), lebih lembut di gelap daripada ACES
@@ -49,9 +50,6 @@ const HERO_PITCH_TALL = -0.06;
 const isTall = (w: number, h: number) => w / h < 0.8;
 const heroPitch = (w: number, h: number) => (isTall(w, h) ? HERO_PITCH_TALL : HERO_PITCH);
 
-/** Lama kamera berenang ke halaman baru (detik) */
-const TRAVEL = 1.7;
-
 /** Seberapa dalam (NDC) lintasan turun di tengah jalan saat bulan menyeberang jadi matahari */
 const ORB_DIP = 0.22;
 
@@ -75,7 +73,7 @@ function orbDirection(w: number, h: number, day: number, out = new THREE.Vector3
 }
 
 /** Lumba-lumba pemandu tidak menyelam lebih dalam dari ini; lebih dalam lagi ia tertinggal & hilang di kabut atas */
-const GUIDE_FLOOR = -46;
+const GUIDE_FLOOR = -25;
 
 /** Keluarga yang melintas: induk di depan, lalu yang kedua dengan anaknya menempel di sampingnya. Posisi relatif (m) */
 const FAMILY = [
@@ -85,6 +83,19 @@ const FAMILY = [
 ];
 /** Laju keluarga itu melintas (m/s) */
 const CROSS = 2.3;
+
+/** Panjang paus = sekian kali badan lumba-lumba (±18 m), dan laju melintasnya (m/s) */
+const WHALE_SIZE = 8;
+const WHALE_SPEED = 2.2;
+/** Jarak terdekat paus dari kamera (m): cukup dekat untuk memenuhi layar */
+const WHALE_NEAR = 17.5;
+/** Lengkung lintasannya: di tepi layar ia lebih jauh dari kamera */
+const WHALE_ARC = 0.011;
+/** Kedalamannya (y adegan, ±60–760 m): tidak menembus permukaan, dan masih kena sisa cahaya */
+const WHALE_ZONE = [-13, -46];
+
+/** Halaman yang berakhir di dasar palung: homepage dan 404 */
+const inTrench = (start: number | null) => start === null || start < RIM_Y;
 
 function gradientEnv(pmrem: THREE.PMREMGenerator, top: number[], mid: number[], bottom: number[], ld: THREE.Vector3, lc: number[]) {
   const scene = new THREE.Scene();
@@ -131,10 +142,12 @@ export class OceanScene {
     uCamWorld: { value: new THREE.Matrix4() },
     uInvProj: { value: new THREE.Matrix4() },
     uLightDir: { value: new THREE.Vector3(0, 1, 0) },
+    uLamp: { value: 0 },
+    uLampDir: { value: new THREE.Vector3(0, 0, -1) },
   };
   private sun = new THREE.DirectionalLight(0xffffff, 1);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 0.5);
-  private lamp = new THREE.SpotLight(0xd8ecff, 0, 45, 0.6, 0.85, 1.1);
+  private lamp = new THREE.SpotLight(0xe2efff, 0, 60, 1.0, 1, 1);
   private fog = new THREE.FogExp2(0x000000, 0.01);
   private envs: THREE.WebGLRenderTarget[] = [];
   private pmrem: THREE.PMREMGenerator;
@@ -150,7 +163,6 @@ export class OceanScene {
   private lure = 0.6;
   private pod!: Swimmer[];
   private crossing = { at: -100, dir: -1, y: 0 };
-  private whale!: Swimmer;
   private clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02);
   private splashes = Array.from({ length: 5 }, () => new Splash());
   private splashColor = new THREE.Color();
@@ -158,21 +170,29 @@ export class OceanScene {
   /** Moncong & ekor pemandu ada di atas air pada frame sebelumnya */
   private wet = { head: false, tail: false };
   private sardines!: FishSchool;
-  private twilightFish!: FishSchool;
-  private bloom!: JellyBloom;
   private snow!: MarineSnow;
   private bubbles!: Bubbles;
-  private seabed!: Seabed;
+  /** Menyusul setelah laut tampil (lihat finish) */
+  private whale: Swimmer | null = null;
+  private deep: DeepSea | null = null;
+  /** Kanvasnya sudah tampil */
+  private live = false;
 
   /** Tengah lompatan lumba-lumba di hero */
   private stage = new THREE.Vector3();
+  /** Saat laut dalam selesai dibuat; kalau kamera sudah di sana, airnya keruh dulu lalu jernih, jadi tidak ada yang mendadak muncul */
+  private arrived = -100;
   private state: DiveState;
   private smoothScroll = -1;
   /** Asal & progres (0..1) perjalanan kamera saat pindah halaman; 1 = sudah sampai */
   private from: DiveState;
   private travel = 1;
+  /** Halaman yang sedang ditinggalkan berakhir di palung */
+  private fromTrench: boolean;
   private now = 0;
-  private whaleAt = 0;
+  /** Lintasan paus yang sedang berjalan: berangkat kapan, ke arah mana, di kedalaman berapa & laju turun-naiknya */
+  private pass = { at: -1000, dir: -1, y: 0, dive: 0 };
+  private spot = new THREE.Vector3();
   private maxScroll = 1;
   /** Tinggi layar (px) */
   private vh = window.innerHeight;
@@ -181,6 +201,8 @@ export class OceanScene {
   private sink = 0;
   /** Setengah lebar pandangan pada jarak 1 m dari kamera */
   private halfW = 0.5;
+  /** Tinggi benda 1 m pada jarak 1 m (piksel kanvas) */
+  private px = 1000;
   /** Digambar sebagai satu momen diam (reduced motion) */
   private still = false;
   private burstAt = -100;
@@ -198,10 +220,10 @@ export class OceanScene {
     private start: number | null = null,
   ) {
     this.state = this.from = diveState(0, 1, 1, start);
+    this.fromTrench = inTrench(start);
     this.escorting = start !== null;
     this.lastCamY = this.state.camY;
     if (start !== null) this.burstAt = 0; // baru tercebur: sisa gelembung naik saat halaman dibuka
-    this.callWhale();
     this.quality = opts.mobile ? 0.55 : 0.75;
     this.renderer = new THREE.WebGLRenderer({ canvas, context });
     this.renderer.toneMapping = THREE.CustomToneMapping;
@@ -228,14 +250,14 @@ export class OceanScene {
     // Cahaya: bulan/matahari, langit, dan lampu selam (menyala di laut dalam, menempel di kamera)
     this.scene.add(this.sun, this.sun.target, this.hemi);
     this.camera.add(this.lamp, this.lamp.target);
-    this.lamp.position.set(0.5, 0.4, 0);
+    this.lamp.position.set(2.6, 2.4, 0); // di samping kamera, supaya lekuk batunya berbayang
     this.lamp.target.position.set(0, -3, -10);
   }
 
   /**
-   * Semua penghuni laut, dibuat satu per satu. Tiap `yield` memberi halaman kesempatan menggambar dulu: kalau dibuat
-   * sekaligus, halaman membeku sekitar setengah detik tepat saat animasi pembukanya berjalan. `yield true` = langkah tadi
-   * memakai kartu grafis, jadi tunggu sampai ia senggang.
+   * Penghuni laut yang terlihat dari permukaan, dibuat satu per satu. Tiap `yield` memberi halaman kesempatan menggambar dulu:
+   * kalau dibuat sekaligus, halaman membeku sekitar setengah detik tepat saat animasi pembukanya berjalan. `yield true` =
+   * langkah tadi memakai kartu grafis, jadi tunggu sampai ia senggang.
    */
   private *build(): Generator<true | undefined> {
     const { opts, pmrem, scene } = this;
@@ -264,67 +286,97 @@ export class OceanScene {
     yield;
     const podGeo = opts.mobile ? dolphinGeo : buildCetacean(DOLPHIN, "low");
     this.pod = FAMILY.map((f) => new Swimmer(podGeo, f.scale));
-    scene.add(...this.pod.map((p) => p.mesh));
-    yield;
-    this.whale = new Swimmer(buildCetacean(WHALE, "low"), 6.5, WHALE);
-    scene.add(this.whale.mesh, ...this.splashes.map((s) => s.group));
+    scene.add(...this.pod.map((p) => p.mesh), ...this.splashes.map((s) => s.group));
     yield;
 
-    // Ikan, ubur-ubur, partikel, dasar laut
     this.sardines = new FishSchool(opts.mobile ? 70 : 170, 0xffffff, 3.2);
-    this.twilightFish = new FishSchool(opts.mobile ? 40 : 90, 0x6f8fb0, 2.6);
-    scene.add(this.sardines.mesh, this.twilightFish.mesh);
-    yield;
-    this.bloom = new JellyBloom(opts.mobile ? 9 : 16, -62, -152, opts.mobile);
-    scene.add(this.bloom.group);
-    yield;
     this.snow = new MarineSnow(opts.mobile ? 700 : 1600);
     this.bubbles = new Bubbles(opts.mobile ? 60 : 120);
-    scene.add(this.snow.points, this.bubbles.points);
+    scene.add(this.sardines.mesh, this.snow.points, this.bubbles.points);
     yield;
-    this.seabed = new Seabed();
-    yield* this.seabed.build(-6);
+  }
+
+  private async run(steps: Generator<true | undefined>, gone: () => boolean) {
+    for (const usedGpu of steps) {
+      await (usedGpu ? gpuIdle(this.context) : wait());
+      if (gone()) return;
+    }
   }
 
   /**
-   * Membuat dan menyiapkan semua penghuni laut sebelum adegannya ditampilkan. Tanpa ini halaman tersendat 50–120 ms setiap
-   * kali hewan baru masuk layar: shadernya baru dikompilasi dan bentuknya baru dikirim ke kartu grafis saat itu juga.
+   * Menyiapkan benda-benda baru sebelum terlihat: shadernya dikompilasi, lalu digambar sekali di sudut kanvas. Tanpa ini
+   * halaman tersendat 50–120 ms setiap kali hewan baru masuk layar. Harus satu per satu: kartu grafis mengompilasi berurutan dan
+   * seluruh layar ikut berhenti selama itu, jadi kalau sekaligus halaman membeku sekitar setengah detik.
    */
-  async prepare(gone: () => boolean) {
+  private async warm(things: THREE.Object3D[], gone: () => boolean) {
     const { renderer, scene, camera, context } = this;
-    for (const usedGpu of this.build()) {
-      await (usedGpu ? gpuIdle(context) : wait());
-      if (gone()) return;
-    }
-    this.resize();
-    this.move(0, 0); // cahaya, kabut, dan pantulan ikut menentukan shadernya
-    // Dasar laut membawa cahaya sendiri (lentera) dan hanya terlihat di dekatnya, jadi shadernya disiapkan terpisah dengan
-    // cahaya itu, baru dimasukkan ke laut
-    const floor = this.seabed.group;
-    floor.visible = true;
-    await Promise.race([Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(floor, camera, scene)]), wait(6000)]);
-    scene.add(floor);
-    // Lalu digambar sekali di sudut kanvas yang masih tersembunyi, satu kelompok per giliran
-    const things = scene.children.filter((o) => !("isLight" in o) && o !== camera);
-    const shown = new Map<THREE.Object3D, [boolean, boolean]>();
-    things.forEach((thing) => thing.traverse((o) => shown.set(o, [o.visible, o.frustumCulled])));
     for (const thing of things) {
+      const parts: THREE.Object3D[] = [];
+      thing.traverse((o) => "material" in o && parts.push(o));
+      for (const part of parts) {
+        await gpuIdle(context);
+        if (gone()) return;
+        await Promise.race([renderer.compileAsync(part, camera, scene), wait(3000)]);
+      }
       await gpuIdle(context);
       if (gone()) return;
-      things.forEach((o) => (o.visible = false));
+      const others = scene.children.filter((o) => o !== thing && o !== camera && o.visible && !("isLight" in o));
+      const was: [THREE.Object3D, boolean, boolean][] = [];
+      others.forEach((o) => (o.visible = false));
       thing.traverse((o) => {
+        was.push([o, o.visible, o.frustumCulled]);
         o.visible = true;
         o.frustumCulled = false;
       });
+      scene.add(thing);
       renderer.setViewport(0, 0, 8, 8);
       renderer.render(scene, camera);
+      was.forEach(([o, visible, culled]) => {
+        o.visible = visible;
+        o.frustumCulled = culled;
+      });
+      others.forEach((o) => (o.visible = true));
+      renderer.setViewport(0, 0, this.size.w, this.size.h);
+      // Kanvas yang sudah tampil langsung digambar utuh lagi di giliran yang sama, jadi tidak ada kedipan
+      if (this.live) renderer.render(scene, camera);
     }
-    await gpuIdle(context);
-    shown.forEach(([visible, culled], o) => {
-      o.visible = visible;
-      o.frustumCulled = culled;
-    });
+  }
+
+  /** Siap ditampilkan. Halaman yang mulai di laut dalam menunggu semuanya, yang lain cukup penghuni dekat permukaan */
+  async prepare(gone: () => boolean) {
     this.resize();
+    await this.run(this.build(), gone);
+    if (gone()) return;
+    if (this.start !== null && this.start < -50) await this.finish(gone);
+    if (gone()) return;
+    this.move(0, 0); // cahaya, kabut, dan pantulan ikut menentukan shadernya
+    await this.warm(this.scene.children.filter((o) => !("isLight" in o) && o !== this.camera), gone);
+    await gpuIdle(this.context);
+    this.live = true;
+  }
+
+  /** Paus & laut dalam. Aman dipanggil dua kali; yang kedua tidak melakukan apa-apa */
+  async finish(gone: () => boolean) {
+    if (this.deep) return;
+    const { opts, scene } = this;
+    const deep = new DeepSea();
+    let whale!: Swimmer;
+    const steps = function* (halfW: number, water: WaterUniforms) {
+      whale = new Swimmer(yield* growCetacean(WHALE), WHALE_SIZE, WHALE);
+      whale.mesh.visible = false;
+      yield;
+      yield* deep.build(opts.mobile, water, -6, halfW);
+    };
+    await this.run(steps(this.halfW, this.bgUniforms), gone);
+    if (gone()) return;
+    const things = [whale.mesh, ...deep.things];
+    if (this.live) await this.warm(things, gone);
+    else scene.add(...things);
+    if (gone()) return;
+    this.whale = whale;
+    this.deep = deep;
+    this.fitDeep();
+    this.arrived = this.now;
   }
 
   /** Ukuran kanvas, batas scroll, dan titik lompat lumba-lumba */
@@ -341,12 +393,17 @@ export class OceanScene {
     orbDirection(w, h, this.day, this.orbDir);
     const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     this.halfW = tan * (w / h);
-    this.bloom.resize(this.halfW, (2 * tan) / this.renderer.domElement.height, -6);
+    this.px = this.renderer.domElement.height / (2 * tan);
+    this.fitDeep();
     // Lompatan sejauh mungkin ke kanan (judul ada di kiri) selama titik masuk airnya masih di layar; di layar tegak di
     // tengah. Jaraknya tetap supaya ukuran & tingginya pas di layar apa pun
     const dist = isTall(w, h) ? 20 : 12.5;
     this.stage.set(Math.max(0, this.halfW * dist - REACH - 0.75), 0, -dist);
     this.measure();
+  }
+
+  private fitDeep() {
+    this.deep?.resize({ half: this.halfW, px: this.px, camZ: -6 });
   }
 
   /** Batas scroll. Dipanggil juga saat konten selesai dimuat (tinggi halaman berubah) */
@@ -357,12 +414,12 @@ export class OceanScene {
 
   /** Pindah halaman: kamera berenang dari posisi sekarang ke kedalaman halaman baru, diiringi gelembung */
   travelTo(start: number | null) {
+    this.fromTrench = inTrench(this.travel < 0.5 && this.fromTrench ? null : this.start);
     this.start = start;
     this.from = this.state;
     this.travel = 0;
     this.smoothScroll = -1;
     this.burstAt = this.now;
-    this.callWhale();
   }
 
   /** Langsung ke keadaan akhir tanpa gerak (reduced motion) */
@@ -371,11 +428,6 @@ export class OceanScene {
     this.travel = 1;
     this.smoothScroll = -1;
     this.still = true;
-  }
-
-  /** Di halaman yang mulai di zona paus: paus sudah hampir masuk layar saat pengunjung tiba, bukan menunggu ±30 detik */
-  private callWhale() {
-    if (this.start !== null && this.start < -40 && this.start > -100 && !this.whale?.mesh.visible) this.whaleAt = this.now - 27;
   }
 
   /** Jalan putar pemandu di depan kamera: melintas dekat ke satu arah, kembali di kejauhan */
@@ -483,7 +535,7 @@ export class OceanScene {
    */
   private movePod(dt: number, t: number, day: number) {
     const { camY } = this.state;
-    const visible = camY < -2 && camY > -38;
+    const visible = camY < -2 && camY > -34;
     const wide = this.halfW * 18 + 4;
     let c = this.crossing;
     if (visible && (this.still || t - c.at > (2 * wide) / CROSS + 4 || Math.abs(camY - c.y) > 10)) {
@@ -508,6 +560,54 @@ export class OceanScene {
     });
   }
 
+  /**
+   * Paus bungkuk melintas saat pengunjung menyelam: masuk dari satu sisi, meluncur di depan kamera, lalu naik menjauh sambil
+   * memperlihatkan leher putihnya. Setelah itu ia datang lagi dari sisi lain. Ia ikut menyelam pelan bersama kamera, jadi
+   * seluruh badannya sempat terlihat walau halaman terus digulir.
+   */
+  private moveWhale(dt: number, t: number, day: number) {
+    const { whale, halfW, pass: p } = this;
+    if (!whale) return;
+    const { camY } = this.state;
+    // Layar tegak: lebih jauh & lintasannya lebih menanjak supaya badannya yang panjang tetap terlihat
+    const tall = clamp((0.42 - halfW) / 0.25);
+    const near = lerp(WHALE_NEAR, 23, tall);
+    const aside = lerp(1, 0.62, tall);
+    // Berangkat dengan kepala tepat di luar tepi layar (titik potong lintasan dengan batas pandangan), selesai saat ekornya
+    // sudah keluar dari layar
+    const h = halfW / aside;
+    const enter = (1 - Math.sqrt(Math.max(0, 1 - 4 * WHALE_ARC * h * h * near))) / (2 * WHALE_ARC * h) + 1.2;
+    const span = enter + halfW * 30 + 20;
+    const path = (k: number, o: THREE.Vector3) => {
+      const u = (k - p.at) * WHALE_SPEED - enter;
+      return o.set(p.dir * u * aside, p.y - 2.8 + (u + 10) ** 2 * 0.0115 + u * 0.55 * tall, this.camera.position.z - near - u * u * WHALE_ARC);
+    };
+
+    // Sebagian besar turun-naiknya hanya menggeser badan; sisanya ikut lintasan, jadi ia sedikit menukik saat pengunjung turun
+    const level = clamp(camY, WHALE_ZONE[1], WHALE_ZONE[0]);
+    p.dive += (clamp((level - p.y) * 0.9, -4.5, 4.5) - p.dive) * clamp(dt * 1.4);
+    p.y += p.dive * dt;
+    whale.shift(p.dive * dt * 0.7);
+
+    const off = Math.abs(path(t, this.spot).y - camY);
+    if (camY < -9 && camY > -52 && (this.still || (t - p.at) * WHALE_SPEED > span + 8 || off > 26)) {
+      p.at = this.still ? t - (enter + 8) / WHALE_SPEED : t;
+      p.dir = this.still ? 1 : -p.dir;
+      p.y = clamp(level + (this.still ? 0 : clamp(this.sink, -4, 4)), WHALE_ZONE[1], WHALE_ZONE[0]);
+      p.dive = 0;
+    }
+    whale.mesh.visible = camY < -2 && (t - p.at) * WHALE_SPEED < span && Math.abs(path(t, this.spot).y - camY) < 20;
+    if (!whale.mesh.visible) return;
+    whale.lean = -0.36 * p.dir;
+    if (this.still) whale.enter(path, t);
+    else whale.follow(path, t, dt);
+    whale.pose(this.still ? 0 : dt, t, 0.85);
+    const light = 0.35 + 0.65 * sunAt(-camY);
+    whale.u.uFill.value.setRGB(lerp(0.1, 0.17, day), lerp(0.3, 0.48, day), lerp(0.42, 0.6, day)).multiplyScalar(light);
+    whale.u.uRim.value = lerp(0.6, 0.5, day) * light;
+    whale.u.uCaustic.value = this.dapple(whale.head.y, day);
+  }
+
   /** Pola cahaya matahari/bulan di kulit: terang dekat permukaan, hilang di kedalaman */
   private dapple(y: number, day: number) {
     return Math.exp(-Math.max(0, -y) * 0.07) * lerp(0.35, 1.2, day);
@@ -525,7 +625,9 @@ export class OceanScene {
     const goal = diveState(this.smoothScroll, this.vh, this.maxScroll, this.start);
     this.travel = Math.min(1, this.travel + dt / TRAVEL);
     this.now = t;
-    const st = (this.state = this.travel < 1 ? mixDive(this.from, goal, sstep(0, 1, this.travel)) : goal);
+    const st = (this.state = this.travel < 1 ? mixDive(this.from, goal, smooth(this.travel)) : goal);
+    /** Air paling keruh di tengah perjalanan antar halaman: di situ dasar laut lama diganti yang baru */
+    const murk = Math.max(Math.sin(Math.PI * this.travel), 1.5 * Math.exp(-(t - this.arrived) / 0.9) * sstep(-20, -45, st.camY));
     this.day += (this.dayTarget - this.day) * clamp(dt * 2.2);
     const p = this.pointer;
     p.x += (p.tx - p.x) * clamp(dt * 1.5);
@@ -547,7 +649,7 @@ export class OceanScene {
     cam.updateMatrixWorld();
 
     // Gelembung saat menembus permukaan ke bawah
-    if (this.lastCamY > 0 && st.camY <= 0) this.burstAt = t;
+    if (this.lastCamY > 0 && st.camY <= 0 && !this.still) this.burstAt = t;
     if (dt > 0) this.sink += ((st.camY - this.lastCamY) / dt - this.sink) * clamp(dt * 8);
     this.lastCamY = st.camY;
 
@@ -560,7 +662,8 @@ export class OceanScene {
       this.opts.onOrb(((s.x + 1) / 2) * this.size.w, ((1 - s.y) / 2) * this.size.h, on);
     }
     const depthU = Math.max(0, -st.camY);
-    const atten = Math.exp(-depthU * 0.055);
+    const sunlight = sunAt(depthU);
+    const atten = Math.exp(-depthU * 0.03) * sunlight;
     const lightCol = new THREE.Color(lerp(0.78, 1.0, day), lerp(0.86, 0.95, day), lerp(1.0, 0.86, day));
     const waterTint = new THREE.Color(0.35, 0.75, 1.0);
     this.sun.color.copy(lightCol).lerp(lightCol.clone().multiply(waterTint), under);
@@ -574,17 +677,18 @@ export class OceanScene {
     this.hemi.color.copy(above).lerp(upCol, under);
     this.hemi.groundColor.setRGB(0.004, 0.01, 0.02);
     this.hemi.intensity = lerp(lerp(0.6, 1.3, day), 0.9 * atten + 0.05, under);
-    // Lampu selam: menyala di laut dalam, atau saat mendekati dasar laut yang tidak lagi terjangkau cahaya permukaan.
+    // Lampu selam: menyala setelah cahaya matahari habis, atau saat mendekati dasar laut halaman ini.
     // Sorotnya mengikuti kursor, seperti senter yang diarahkan pengunjung.
-    this.lamp.intensity = Math.max(sstep(-105, -150, st.camY), sstep(0.1, 0.8, st.near) * sstep(-20, -70, st.camY)) * 18;
-    this.lamp.target.position.set(p.x * 3.4, -3 + p.y * 2.2, -10);
+    const lamp = Math.max(sstep(-78, -106, st.camY), sstep(0.1, 0.8, st.near) * sstep(-20, -60, st.camY));
+    this.lamp.intensity = lamp * lerp(74, 8.2, sstep(0.35, 1, st.near)); // diredupkan saat dasar lautnya sudah dekat
+    this.lamp.target.position.set(p.x * 3.4, -2.2 + p.y * 2.2, -10);
 
     // Sama dengan nightHorizon & dayHorizon di ocean-shader.ts
     const horizon = new THREE.Color(lerp(0.022, 0.13, day), lerp(0.05, 0.31, day), lerp(0.09, 0.51, day));
     const water = new THREE.Color(...underBase(depthU, day, 0));
     this.fog.color.copy(horizon).lerp(water, under);
     // Air dalam justru lebih jernih (sedikit plankton): kabut menipis dengan kedalaman
-    this.fog.density = lerp(0.004, lerp(0.05, 0.036, day) * lerp(1, 0.55, sstep(0, 0.5, st.depth)) * lerp(1, 1.9, sstep(0.28, 1, st.near)), under);
+    this.fog.density = lerp(0.004, lerp(0.05, 0.036, day) * lerp(1, 0.55, sstep(0, 0.5, st.depth)) * lerp(1, inTrench(this.start) ? 1.2 : 1.9, sstep(0.28, 1, st.near)) * (1 + 2 * murk), under);
 
     const envIdx = (under > 0.5 ? 2 : 0) + (day > 0.5 ? 1 : 0);
     this.scene.environment = this.envs[envIdx].texture;
@@ -603,6 +707,8 @@ export class OceanScene {
     u.uCamWorld.value.copy(cam.matrixWorld);
     u.uInvProj.value.copy(cam.projectionMatrixInverse);
     u.uLightDir.value.copy(ld);
+    u.uLamp.value = lamp;
+    u.uLampDir.value.copy(this.lamp.target.position).normalize().applyQuaternion(cam.quaternion);
 
     // ---------------- lumba-lumba & paus
     this.moveGuide(dt, t);
@@ -617,48 +723,38 @@ export class OceanScene {
     this.mirror.material.uniforms.uInk.value.setRGB(lerp(0.004, 0.05, day), lerp(0.007, 0.085, day), lerp(0.012, 0.13, day));
     this.splashGuide(t, day, under);
     this.movePod(dt, t, day);
-
-    const whaleVisible = st.camY < -36 && st.camY > -104;
-    this.whale.mesh.visible = whaleVisible;
-    if (whaleVisible) {
-      const path = (k: number, o: THREE.Vector3) => {
-        const uu = (((k - this.whaleAt) % 90) + 90) % 90;
-        return o.set(-75 + uu * 1.7, -64 + Math.sin(uu * 0.08) * 2.5, cam.position.z - 30);
-      };
-      if (this.still) this.whale.enter(path, t);
-      else this.whale.follow(path, t, dt);
-      this.whale.pose(this.still ? 0 : dt, t, 0.8);
-    }
+    this.moveWhale(dt, t, day);
 
     // ---------------- ikan
-    this.sardines.mesh.visible = st.camY < -1 && st.camY > -42;
+    this.sardines.mesh.visible = st.camY < -1 && st.camY > -32;
     if (this.sardines.mesh.visible) {
       this.sardines.center.set(-3.2 + Math.sin(t * 0.05) * 2, -17 + Math.sin(t * 0.1) * 0.6, cam.position.z - 12);
       this.sardines.update(t);
     }
-    this.twilightFish.mesh.visible = st.camY < -26 && st.camY > -78;
-    if (this.twilightFish.mesh.visible) {
-      this.twilightFish.center.set(4 + Math.sin(t * 0.04) * 2, -50, cam.position.z - 13);
-      this.twilightFish.update(t);
-    }
 
-    // ---------------- ubur-ubur, partikel, dasar laut
-    this.bloom.update(t, st.camY);
+    // ---------------- partikel
     this.snow.points.visible = under > 0.01;
     this.snow.material.uniforms.uTime.value = t;
     this.snow.material.uniforms.uCam.value.copy(cam.position);
     this.snow.material.uniforms.uAmount.value = under * (0.7 + st.depth * 0.6);
+    this.snow.material.uniforms.uLamp.value = lamp;
     this.snow.material.uniforms.uGlow.value = (1 - day) * 0.5 + st.depth * 1.1;
     const burst = Math.exp(-(t - this.burstAt) * 0.7);
     this.bubbles.points.visible = under > 0.01 && burst > 0.02;
     this.bubbles.material.uniforms.uTime.value = t;
     this.bubbles.material.uniforms.uCam.value.copy(cam.position);
     this.bubbles.material.uniforms.uAmount.value = burst;
-    this.seabed.group.visible = st.camY < st.floor + 45;
-    if (this.seabed.group.visible) {
-      this.seabed.group.position.y = st.floor - SEABED_Y;
-      this.seabed.update(t);
-    }
+
+    // ---------------- laut dalam & dasarnya
+    // Saat pindah halaman, dasar yang ditinggalkan tetap di tempatnya sampai tengah perjalanan, lalu berganti ke dasar halaman
+    // tujuan. Dataran tidak pernah menembus kamera: selama perjalanan ia selalu di bawahnya.
+    const leaving = this.travel < 0.5;
+    st.floor = leaving ? this.from.floor : goal.floor;
+    const below = this.travel < 1 ? st.camY - lerp(3, 40, leaving ? 0 : sstep(1, 0.8, this.travel)) : Infinity;
+    this.deep?.update(
+      { t, camY: st.camY, camZ: cam.position.z, half: this.halfW, px: this.px, lamp },
+      { trench: leaving ? this.fromTrench : inTrench(this.start), y: Math.min(st.floor, below) },
+    );
 
     this.still = false;
   }

@@ -55,8 +55,10 @@ const id = {
       surface: "Permukaan",
       sunlight: "Zona cahaya",
       twilight: "Zona senja",
-      midnight: "Zona tengah malam",
-      abyss: "Dasar laut",
+      bathyal: "Zona batial",
+      abyssal: "Zona abisal",
+      hadal: "Zona hadal",
+      trench: "Palung Mariana",
     },
   },
   statement: {

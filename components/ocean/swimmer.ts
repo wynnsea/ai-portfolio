@@ -46,6 +46,8 @@ export class Swimmer {
   readonly tail = new THREE.Vector3();
   readonly dir = new THREE.Vector3(1, 0, 0);
   speed = 0;
+  /** Badan sengaja dimiringkan sekian radian (paus memperlihatkan lehernya saat melintas) */
+  lean = 0;
 
   private up = new THREE.Vector3(0, 1, 0);
   /** Punggung setelah dimiringkan */
@@ -101,7 +103,7 @@ export class Swimmer {
 
   /** Mulai di tengah jalur dengan badan yang sudah melengkung mengikutinya */
   enter(path: Path, t: number) {
-    const dt = 0.03;
+    const dt = 0.03 * Math.max(1, this.scale); // yang besar butuh jejak lebih panjang untuk seluruh badannya
     const a = new THREE.Vector3();
     const b = new THREE.Vector3();
     this.trail = [];
@@ -110,6 +112,12 @@ export class Swimmer {
       if (this.trail.length && a.distanceTo(this.head) < this.scale) this.moveTo(a, dt);
       else this.place(a, path(t + (k + 0.5) * dt, b).sub(a));
     }
+  }
+
+  /** Geser seluruh badan & jejaknya naik/turun tanpa mengubah sikapnya */
+  shift(dy: number) {
+    this.head.y += dy;
+    for (const crumb of this.trail) crumb.p.y += dy;
   }
 
   /** Ikuti jalur yang sudah pasti. Jalurnya boleh meloncat ke tempat lain (putaran baru) */
@@ -164,7 +172,7 @@ export class Swimmer {
     }
     this.head.copy(p);
     this.roll += (clamp(-this.yaw * 0.95, -1.05, 1.05) - this.roll) * ease(dt, 3);
-    this.back.copy(this.up).applyAxisAngle(this.dir, this.roll);
+    this.back.copy(this.up).applyAxisAngle(this.dir, this.roll + this.lean);
 
     const step = STEP * this.scale;
     for (let gap = p.distanceTo(this.trail[0].p); gap >= step; gap -= step) {

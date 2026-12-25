@@ -287,15 +287,15 @@ body:has([data-site]) :is(code, pre, kbd) {
 .ocean-fallback[data-under] {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, #010814 calc(var(--dive) * 100%), #112b3d),
-    color-mix(in srgb, #01040a calc(var(--dive) * 100%), #0f2331)
+    color-mix(in srgb, #020914 calc(var(--dive) * 100%), #142e40),
+    color-mix(in srgb, #02050c calc(var(--dive) * 100%), #102535)
   );
 }
 [data-sea="day"] .ocean-fallback[data-under] {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, #000716 calc(var(--dive) * 100%), #226380),
-    color-mix(in srgb, #00030c calc(var(--dive) * 100%), #1a4a60)
+    color-mix(in srgb, #020915 calc(var(--dive) * 100%), #287090),
+    color-mix(in srgb, #02060e calc(var(--dive) * 100%), #1e5770)
   );
 }
 .ocean-canvas {

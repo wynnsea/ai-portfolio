@@ -7,7 +7,8 @@
  *   pantulan Fresnel, jejak kilau bulan/matahari, lentera kertas (tōrō nagashi) dengan pantulan bergetar.
  * Di bawah air:
  *   warna badan air menurut kedalaman, permukaan dilihat dari bawah (jendela Snell: langit terlihat di kerucut 48°,
- *   di luarnya pantulan total), berkas cahaya (god rays) yang mengikuti arah bulan/matahari dan memudar dengan kedalaman.
+ *   di luarnya pantulan total), berkas cahaya (god rays) yang mengikuti arah bulan/matahari. Cahaya matahari habis di zona
+ *   batial (1.000 m); di bawah itu yang ada hanya lampu selam yang dihamburkan air.
  * Saat kamera menembus permukaan, layar terbelah oleh garis air yang bergelombang.
  *
  * Warna keluar dalam ruang linear lalu lewat tone mapping & konversi sRGB bawaan three.js, jadi kabut objek 3D
@@ -22,9 +23,34 @@ void main() {
 }
 `;
 
+/** Warna badan air, dipakai latar di bawah dan kabut dasar laut (seabed.ts) supaya keduanya menyatu tanpa garis tepi */
+export const WATER_GLSL = /* glsl */ `
+uniform float uDay;
+uniform float uLamp;
+uniform vec3 uLampDir;
+
+// Sama persis dengan sunAt() & underBase() di dive.ts
+float sunAt(float depth) { return exp(-depth * depth / 900.0); }
+vec3 underBase(float depth, float up) {
+  vec3 deep = vec3(0.0003, 0.0018, 0.0055);
+  vec3 midC = mix(vec3(0.001, 0.0065, 0.016), vec3(0.002, 0.024, 0.062), uDay);
+  vec3 shallow = mix(vec3(0.002, 0.012, 0.026), vec3(0.008, 0.09, 0.17), uDay);
+  vec3 c = deep + (midC - deep) * sunAt(depth) + (shallow - midC) * exp(-depth * 0.07);
+  return c * mix(0.45, 1.9, smoothstep(-0.9, 0.9, up));
+}
+
+vec3 waterBody(float depth, vec3 rd) {
+  // Lampu selam menerangi air di depannya: redup, kebiruan, paling terang di tengah sorot
+  float beam = max(dot(rd, uLampDir), 0.0);
+  return underBase(depth, rd.y) + vec3(0.12, 0.52, 1.0) * (0.0062 * pow(beam, 6.0) + 0.0042 * pow(beam, 26.0)) * uLamp;
+}
+
+// Vinyet lembut di tepi layar
+float vignette(vec2 ndc) { return 1.0 - dot(ndc, ndc) * 0.12; }
+`;
+
 export const OCEAN_FRAGMENT = /* glsl */ `
 uniform float uTime;
-uniform float uDay;
 uniform float uDusk;
 uniform float uTall;
 uniform vec3 uCamPos;
@@ -33,7 +59,7 @@ uniform mat4 uInvProj;
 uniform vec3 uLightDir;
 
 varying vec2 vNdc;
-
+${WATER_GLSL}
 const int LANTERNS = 14;
 
 float hash12(vec2 p) {
@@ -248,19 +274,12 @@ vec3 aboveScene(vec3 ro, vec3 rd) {
 
 // ---------------------------------------------------------------- bawah air
 
-// Sama persis dengan underBase() di dive.ts (dipakai sebagai warna kabut objek)
-vec3 underBase(float depth, float up) {
-  vec3 deep = vec3(0.0003, 0.0018, 0.0055);
-  vec3 midC = mix(vec3(0.001, 0.0065, 0.016), vec3(0.002, 0.024, 0.062), uDay);
-  vec3 shallow = mix(vec3(0.002, 0.012, 0.026), vec3(0.008, 0.09, 0.17), uDay);
-  vec3 c = deep + (midC - deep) * exp(-depth * 0.018) + (shallow - midC) * exp(-depth * 0.07);
-  return c * mix(0.45, 1.9, smoothstep(-0.9, 0.9, up));
-}
-
 vec3 underScene(vec3 ro, vec3 rd) {
   ro.y = min(ro.y, -0.03);
   float depth = -ro.y;
-  vec3 col = underBase(depth, rd.y);
+  float sun = sunAt(depth) - 0.004;
+  vec3 col = waterBody(depth, rd);
+  if (sun < 0.0) return col; // laut dalam: tidak ada lagi yang datang dari permukaan
   vec3 ld = uLightDir;
   vec3 lc = lightColor();
   // Cahaya dibelokkan permukaan: di dalam air arahnya lebih tegak
@@ -268,7 +287,7 @@ vec3 underScene(vec3 ro, vec3 rd) {
   vec3 tint = vec3(0.32, 0.72, 1.0);
 
   // Pendar ke arah sumber cahaya, memudar dengan kedalaman
-  col += lc * tint * pow(max(dot(rd, lu), 0.0), 6.0) * mix(0.02, 0.16, uDay) * exp(-depth * 0.045);
+  col += lc * tint * pow(max(dot(rd, lu), 0.0), 6.0) * mix(0.02, 0.16, uDay) * exp(-depth * 0.02) * sun;
 
   // Permukaan dilihat dari bawah
   if (rd.y > 0.0) {
@@ -283,7 +302,6 @@ vec3 underScene(vec3 ro, vec3 rd) {
         vec3 r = normalize(refr);
         surf = skyColor(r, false) * 0.85 + lc * pow(max(dot(r, ld), 0.0), 180.0) * mix(1.2, 4.0, uDay);
       } else {
-        // Pantulan total: permukaan berkilau seperti cermin gelap
         // Pantulan total: dari bawah, permukaan jauh tampak seperti cermin keperakan yang bergelombang
         float crest = clamp(length(g) * 2.5, 0.0, 1.0);
         surf = underBase(max(depth - 2.0, 0.0), 0.7) * (1.1 + 1.8 * crest) + lc * tint * crest * mix(0.004, 0.03, uDay);
@@ -301,9 +319,9 @@ vec3 underScene(vec3 ro, vec3 rd) {
     if (p.y > 0.0) break;
     vec2 sp = p.xz + lu.xz * (-p.y / lu.y);
     float n = vnoise(sp * 0.42 + vec2(uTime * 0.05, uTime * 0.03)) * 0.6 + vnoise(sp * 1.05 - uTime * 0.07) * 0.4;
-    rays += smoothstep(0.5, 0.9, n) * exp(-ti * 0.075) * exp(p.y * 0.045) * smoothstep(0.0, -1.2, p.y);
+    rays += smoothstep(0.5, 0.9, n) * exp(-ti * 0.075) * exp(p.y * 0.02) * smoothstep(0.0, -1.2, p.y);
   }
-  col += lc * mix(tint, vec3(0.10, 0.58, 1.0), uDay) * rays * mix(0.035, 0.085, uDay);
+  col += lc * mix(tint, vec3(0.10, 0.58, 1.0), uDay) * rays * mix(0.035, 0.085, uDay) * sun;
   return col;
 }
 
@@ -319,8 +337,7 @@ void main() {
   vec3 col = side >= 0.0 ? aboveScene(ro, rd) : underScene(ro, rd);
   col += vec3(0.55, 0.78, 0.9) * exp(-abs(side) * 90.0) * near * 0.5;
 
-  // Vinyet lembut
-  col *= 1.0 - dot(vNdc, vNdc) * 0.12;
+  col *= vignette(vNdc);
 
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>

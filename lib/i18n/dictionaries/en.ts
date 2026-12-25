@@ -55,8 +55,10 @@ const en: Dictionary = {
       surface: "Surface",
       sunlight: "Sunlight zone",
       twilight: "Twilight zone",
-      midnight: "Midnight zone",
-      abyss: "Seafloor",
+      bathyal: "Bathyal zone",
+      abyssal: "Abyssal zone",
+      hadal: "Hadal zone",
+      trench: "Mariana Trench",
     },
   },
   statement: {

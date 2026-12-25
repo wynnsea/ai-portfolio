@@ -55,8 +55,10 @@ const ja: Dictionary = {
       surface: "海面",
       sunlight: "有光層",
       twilight: "薄明層",
-      midnight: "漸深層",
-      abyss: "深海底",
+      bathyal: "漸深層",
+      abyssal: "深海層",
+      hadal: "超深海層",
+      trench: "マリアナ海溝",
     },
   },
   statement: {

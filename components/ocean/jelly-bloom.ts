@@ -1,5 +1,5 @@
 /*
- * Kawanan ubur-ubur liar di laut dalam (dipakai ocean-scene.ts). Jenis, ukuran, dan tempatnya diacak tiap kunjungan.
+ * Kawanan ubur-ubur liar di laut dalam (dipakai deep-sea.ts). Jenis, ukuran, dan tempatnya diacak tiap kunjungan.
  * - Mereka tinggal di sisi kiri & kanan layar (yang besar paling pinggir) supaya teks di tengah tetap nyaman dibaca
  * - Cara berenangnya seperti ubur-ubur asli: mendorong dengan denyut, meluncur, lalu tenggelam pelan
  * - Hanya yang dekat kamera yang digerakkan & digambar

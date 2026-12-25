@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { themeColor: seaThemeColor.night };
 
-/** Halaman yang tenggelam: kamera laut langsung berada di dasar laut, di samping lentera batu */
+/** Halaman yang tenggelam: kamera laut langsung berada di dasar palung, di depan lentera batu */
 export default function NotFound() {
   return (
     <SiteChrome diveStart={BOTTOM_Y}>

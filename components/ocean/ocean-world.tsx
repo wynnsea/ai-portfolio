@@ -12,7 +12,7 @@
  */
 
 import { useEffect, useRef } from "react";
-import { depthAt } from "@/components/ocean/dive";
+import { sunAt } from "@/components/ocean/dive";
 import { gpuIdle, markSeaReady } from "@/components/ocean/gpu";
 import { useSeaMode } from "@/components/ocean/sea-mode";
 import type { OceanScene } from "@/components/ocean/ocean-scene";
@@ -104,6 +104,8 @@ export function OceanWorld({
       let last = performance.now();
       let clock = 0;
       let slowFrames = 0;
+      /** Laut dalam sudah selesai disiapkan. Sebelum itu bingkainya wajar tersendat, bukan tanda perangkatnya lambat */
+      let complete = false;
 
       const frame = (now: number) => {
         raf = requestAnimationFrame(frame);
@@ -111,7 +113,7 @@ export function OceanWorld({
         const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
         last = now;
         // Kualitas adaptif: 30 frame berturut-turut > 28 ms → resolusi diturunkan sekali
-        if (dt > 0.028) slowFrames++;
+        if (dt > 0.028) slowFrames += complete ? 1 : 0;
         else slowFrames = Math.max(0, slowFrames - 1);
         if (slowFrames > 30 && scene.quality > 0.4) {
           scene.quality -= 0.1;
@@ -173,6 +175,11 @@ export function OceanWorld({
       canvas.addEventListener("webglcontextlost", onLost);
       canvas.dataset.ready = "1";
       start();
+      // Paus & laut dalam menyusul selagi pengunjung masih di dekat permukaan
+      scene
+        .finish(() => disposed)
+        .then(onChange, (err) => console.error("[ocean]", err))
+        .finally(() => (complete = true));
 
       cleanup = () => {
         cancelAnimationFrame(raf);
@@ -199,8 +206,8 @@ export function OceanWorld({
       data-ocean
       data-under={start !== null || undefined}
       aria-hidden
-      // Warna air memudar eksponensial menurut kedalaman, sama seperti di shader
-      style={start === null ? undefined : ({ "--dive": (1 - Math.exp(-4 * depthAt(start))).toFixed(2) } as React.CSSProperties)}
+      // Airnya makin gelap seiring habisnya cahaya matahari, sama seperti di shader
+      style={start === null ? undefined : ({ "--dive": (1 - sunAt(-start)).toFixed(2) } as React.CSSProperties)}
       className="ocean-fallback pointer-events-none fixed inset-0 z-0"
     >
       <canvas ref={canvasRef} className="ocean-canvas size-full" />
