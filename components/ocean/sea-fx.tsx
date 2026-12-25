@@ -97,7 +97,7 @@ const BUBBLES = [
 
 export function Bubbles({ count = 8, height = "70vh", className = "" }: { count?: number; height?: string; className?: string }) {
   return (
-    <span aria-hidden className={`pointer-events-none absolute inset-0 select-none overflow-hidden ${className}`}>
+    <span aria-hidden className={`sea-bubbles pointer-events-none absolute inset-0 select-none overflow-hidden ${className}`}>
       {BUBBLES.slice(0, count).map((b, i) => (
         <span
           key={i}

@@ -57,24 +57,38 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
     }));
 
     useEffect(() => {
-      if (!TURNSTILE_SITE_KEY) return;
+      const container = containerRef.current;
+      if (!TURNSTILE_SITE_KEY || !container) return;
       let cancelled = false;
 
-      loadScript()
-        .then(() => {
-          if (cancelled || !containerRef.current || !window.turnstile) return;
-          widgetId.current = window.turnstile.render(containerRef.current, {
-            sitekey: TURNSTILE_SITE_KEY,
-            theme: "dark",
-            callback: (token: string) => onTokenRef.current(token),
-            "expired-callback": () => onTokenRef.current(null),
-            "error-callback": () => onTokenRef.current(null),
-          });
-        })
-        .catch(() => onTokenRef.current(null));
+      const load = () =>
+        loadScript()
+          .then(() => {
+            if (cancelled || !window.turnstile) return;
+            widgetId.current = window.turnstile.render(container, {
+              sitekey: TURNSTILE_SITE_KEY,
+              theme: "dark",
+              callback: (token: string) => onTokenRef.current(token),
+              "expired-callback": () => onTokenRef.current(null),
+              "error-callback": () => onTokenRef.current(null),
+            });
+          })
+          .catch(() => onTokenRef.current(null));
+
+      // Skrip pihak ketiga ini berat, jadi baru dimuat saat formulirnya tinggal sekitar dua layar lagi
+      const near = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry.isIntersecting) return;
+          near.disconnect();
+          load();
+        },
+        { rootMargin: "200% 0px" },
+      );
+      near.observe(container);
 
       return () => {
         cancelled = true;
+        near.disconnect();
         if (widgetId.current && window.turnstile) window.turnstile.remove(widgetId.current);
         widgetId.current = null;
       };

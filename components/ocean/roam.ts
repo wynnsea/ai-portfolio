@@ -70,6 +70,15 @@ export class Roamer {
     this.rested = far < 1.6 ? this.rested + dt : 0;
   }
 
+  /** Meluncur dengan sisa lajunya, tanpa mengayuh (mulai menuju jendela chat): tidak berhenti mendadak saat diklik */
+  coast(dt: number) {
+    const drag = Math.exp(-dt * 2);
+    this.vx *= drag;
+    this.vy *= drag;
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+  }
+
   /** Terbawa air saat halaman digulir */
   drift(dy: number) {
     this.y += dy;

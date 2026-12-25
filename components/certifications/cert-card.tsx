@@ -113,7 +113,7 @@ export function CertRow({ cert, index }: { cert: Certification; index: number })
       <Surface from={index % 2 ? 1 : -1} delay={index * 0.05}>
         <TiltCard max={4} className="rounded-[2rem]">
         <div className="sea-glass relative grid grid-cols-[6.5rem_minmax(0,1fr)] items-start gap-5 overflow-hidden rounded-[2rem] p-5 sm:grid-cols-[9rem_minmax(0,1fr)] md:gap-8 md:p-7">
-          <Caustics className="opacity-0 transition-opacity duration-700 group-hover:opacity-40" />
+          <Caustics className="opacity-0 transition-opacity duration-700 [--flow:paused] group-hover:opacity-40 group-hover:[--flow:running]" />
           {/* Mutiara di sudut */}
           <span aria-hidden className="absolute right-5 top-5 pearl size-3 shadow-[0_0_16px_rgba(167,216,242,0.8)]" />
           <button
@@ -121,7 +121,7 @@ export function CertRow({ cert, index }: { cert: Certification; index: number })
             onClick={() => cert.cover && setOpen(true)}
             disabled={!cert.cover}
             aria-label={cert.cover ? fmt(t.viewAria, { title: cert.title }) : undefined}
-            className="sea-keep relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] ring-1 ring-white/30 transition-transform duration-700 ease-expo enabled:cursor-zoom-in group-hover:-rotate-2 group-hover:scale-[1.03]"
+            className="sea-keep relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-white shadow-[0_18px_40px_-20px_rgba(0,0,0,0.7)] ring-1 ring-white/30 transition-transform duration-700 ease-expo enabled:cursor-zoom group-hover:-rotate-2 group-hover:scale-[1.03]"
           >
             {cert.cover ? (
               <Image

@@ -276,17 +276,34 @@ export class Bubbles {
 
 const SPLASH_VERT = /* glsl */ `
 attribute vec3 aVel;
-attribute float aSeed;
-uniform float uAge;
-uniform vec3 uOrigin;
-uniform float uScale;
+attribute vec2 aSeed; // acak; 1 = kabut air
+uniform float uAge, uScale, uForce, uBlow;
+uniform vec3 uOrigin, uPush;
 varying float vAlpha;
+varying vec3 vStreak;
+varying float vMist;
 void main() {
-  float t = uAge * (0.85 + aSeed * 0.3);
-  vec3 p = uOrigin + position + aVel * t + vec3(0.0, -4.9 * t * t, 0.0);
+  float mist = aSeed.y;
+  float t = uAge - aSeed.x * 0.2; // menyembur bertahap, tidak meletus sekaligus
+  // Tetes jatuh melengkung dan terbawa arah badannya; kabut mengambang lalu bubar
+  vec3 v = aVel * sqrt(uForce) + uPush;
+  if (uBlow > 0.5) v = vec3(aVel.x * 0.4, 0.8 + aSeed.x * 2.2, aVel.z * 0.4) + uPush;
+  float drag = mix(0.5, 2.8, mist);
+  float fall = mix(1.0, 0.1, mist);
+  float gone = exp(-drag * max(t, 0.0));
+  vec3 p = uOrigin + position + v * (1.0 - gone) / drag + vec3(0.0, -4.9 * t * t * fall, 0.0);
+  vec3 speed = v * gone + vec3(0.0, -9.8 * t * fall, 0.0);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_PointSize = uScale * (0.5 + aSeed) / max(-mv.z, 0.5);
-  vAlpha = (1.0 - smoothstep(0.5, 1.3, t)) * step(-0.02, p.y) * step(0.0, uAge);
+  vec4 ahead = modelViewMatrix * vec4(p + speed * 0.02, 1.0);
+  vec2 way = ahead.xy / ahead.z - mv.xy / mv.z;
+  float stretch = mix(1.0 + min(length(speed) * 0.35, 2.2), 1.0, mist);
+  vStreak = vec3(length(way) > 1e-6 ? normalize(-way) : vec2(0.0, 1.0), stretch);
+  vMist = mist;
+  float size = mix(0.35 + aSeed.x * aSeed.x * 1.1, (6.0 + aSeed.x * 7.0) * (0.5 + t * 1.6), mist);
+  gl_PointSize = uScale * size * stretch / max(-mv.z, 0.5);
+  float drop = (1.0 - uBlow) * (1.0 - smoothstep(0.7, 1.5, t)) * 0.85;
+  float fog = (1.0 - smoothstep(0.1, 1.0, t)) * mix(0.16 * uForce, 0.1, uBlow);
+  vAlpha = mix(drop, fog, mist) * step(-0.02, p.y) * step(0.0, t);
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -294,90 +311,120 @@ void main() {
 const SPLASH_FRAG = /* glsl */ `
 uniform vec3 uColor;
 varying float vAlpha;
+varying vec3 vStreak;
+varying float vMist;
 void main() {
-  float r = length(gl_PointCoord - 0.5);
-  gl_FragColor = vec4(uColor * smoothstep(0.5, 0.1, r) * vAlpha, 1.0);
+  // Tetes memanjang searah geraknya
+  vec2 q = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
+  float r = length(vec2(dot(q, vStreak.xy), dot(q, vec2(-vStreak.y, vStreak.x)) * vStreak.z));
+  float a = mix(smoothstep(0.5, 0.15, r), pow(smoothstep(0.5, 0.0, r), 1.6), vMist);
+  gl_FragColor = vec4(uColor, a * vAlpha);
 }
 `;
 
 const RIPPLE_FRAG = /* glsl */ `
 uniform float uAge;
+uniform float uForce;
 uniform vec3 uColor;
 varying vec2 vUv;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
 void main() {
-  float r = length(vUv - 0.5) * 2.0;
-  float a = 0.0;
-  // Tiga lingkar riak yang melebar dan memudar
+  vec2 p = (vUv - 0.5) * 2.0;
+  float bump = noise(p * 5.0 + uAge * 0.3);
+  float r = length(p) + (bump - 0.5) * 0.09;
+  float ring = 0.0;
+  // Riak yang melebar, terputus-putus oleh permukaan air yang tidak rata
   for (int i = 0; i < 3; i++) {
-    float age = uAge - float(i) * 0.35;
+    float age = uAge - float(i) * 0.4;
     if (age < 0.0) continue;
-    float rad = age * 0.45;
-    a += exp(-pow((r - rad) * 26.0, 2.0)) * (1.0 - smoothstep(0.4, 2.2, age));
+    float away = (r - age * 0.4) * (17.0 - age * 3.0);
+    ring += exp(-away * away) * (1.0 - smoothstep(0.3, 2.2, age)) * smoothstep(0.25, 0.75, noise(p * 9.0 + float(i) * 7.0));
   }
-  gl_FragColor = vec4(uColor * a * 0.45, 1.0);
+  // Buih putih di titik tembus, pecah lalu larut
+  float foam = noise(p * 11.0 + 3.0) * 0.6 + noise(p * 27.0) * 0.4;
+  foam = smoothstep(0.5, 0.8, foam + 0.42 - length(p) / (0.16 + uAge * 0.13)) * (1.0 - smoothstep(0.5, 2.8, uAge));
+  float a = (ring * (0.12 + 0.2 * uForce) + foam * 0.75 * uForce) * smoothstep(1.0, 0.7, length(p));
+  gl_FragColor = vec4(uColor, a);
 }
 `;
 
+/** Air yang tersibak saat lumba-lumba menembus permukaan: tetes, kabut, buih, dan riak */
 export class Splash {
   group = new THREE.Group();
-  private drops: THREE.Points;
   private ripple: THREE.Mesh;
   private dropMat: THREE.ShaderMaterial;
   private rippleMat: THREE.ShaderMaterial;
   private born = -100;
 
-  constructor(count = 90) {
+  constructor(count = 240) {
     const pos = new Float32Array(count * 3);
     const vel = new Float32Array(count * 3);
-    const seed = new Float32Array(count);
+    const seed = new Float32Array(count * 2);
     for (let i = 0; i < count; i++) {
       const a = rand() * Math.PI * 2;
-      const out = 0.4 + rand() * 1.6;
-      pos.set([Math.cos(a) * 0.25, 0, Math.sin(a) * 0.25], i * 3);
-      vel.set([Math.cos(a) * out, 2.2 + rand() * 3.2, Math.sin(a) * out], i * 3);
-      seed[i] = rand();
+      const out = 0.25 + rand() * rand() * 2.1;
+      pos.set([Math.cos(a) * 0.2 * rand(), 0, Math.sin(a) * 0.2 * rand()], i * 3);
+      vel.set([Math.cos(a) * out, 1.2 + rand() * 4.4 * (1 - out * 0.22), Math.sin(a) * out], i * 3);
+      seed.set([rand(), i % 9 === 0 ? 1 : 0], i * 2);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("aVel", new THREE.BufferAttribute(vel, 3));
-    g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 1));
+    g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 2));
+    const look = { transparent: true, depthWrite: false };
     this.dropMat = new THREE.ShaderMaterial({
+      ...look,
       vertexShader: SPLASH_VERT,
       fragmentShader: SPLASH_FRAG,
-      uniforms: { uAge: { value: -1 }, uOrigin: { value: new THREE.Vector3() }, uScale: { value: 46 }, uColor: { value: new THREE.Color(0.75, 0.85, 0.95) } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uAge: { value: -1 },
+        uOrigin: { value: new THREE.Vector3() },
+        uPush: { value: new THREE.Vector3() },
+        uScale: { value: 40 },
+        uForce: { value: 1 },
+        uBlow: { value: 0 },
+        uColor: { value: new THREE.Color() },
+      },
     });
-    this.drops = new THREE.Points(g, this.dropMat);
-    this.drops.frustumCulled = false;
+    const drops = new THREE.Points(g, this.dropMat);
+    drops.frustumCulled = false;
 
     this.rippleMat = new THREE.ShaderMaterial({
+      ...look,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
       fragmentShader: RIPPLE_FRAG,
-      uniforms: { uAge: { value: -1 }, uColor: { value: new THREE.Color(0.6, 0.75, 0.9) } },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      uniforms: { uAge: { value: -1 }, uForce: { value: 1 }, uColor: { value: new THREE.Color() } },
     });
     this.ripple = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), this.rippleMat);
     this.ripple.rotation.x = -Math.PI / 2;
-    this.group.add(this.drops, this.ripple);
+    this.group.add(drops, this.ripple);
   }
 
-  trigger(x: number, z: number, t: number) {
+  /** `at.y` diabaikan kecuali untuk embusan napas. `force` 0..1; `push` = arah gerak badan (m/s) yang ikut menyeret air */
+  trigger(at: THREE.Vector3, t: number, force: number, push?: THREE.Vector3, blow = false) {
     this.born = t;
-    (this.dropMat.uniforms.uOrigin.value as THREE.Vector3).set(x, 0, z);
-    this.ripple.position.set(x, 0.03, z);
+    const u = this.dropMat.uniforms;
+    (u.uOrigin.value as THREE.Vector3).set(at.x, blow ? at.y : 0, at.z);
+    if (push) (u.uPush.value as THREE.Vector3).copy(push);
+    else (u.uPush.value as THREE.Vector3).set(0, 0, 0);
+    u.uForce.value = this.rippleMat.uniforms.uForce.value = force;
+    u.uBlow.value = blow ? 1 : 0;
+    this.ripple.visible = !blow;
+    this.ripple.position.set(at.x, 0.03, at.z);
   }
 
-  update(t: number, brightness: number) {
+  update(t: number, color: THREE.Color, visible: boolean) {
     const age = t - this.born;
-    this.dropMat.uniforms.uAge.value = age;
-    this.rippleMat.uniforms.uAge.value = age;
-    (this.dropMat.uniforms.uColor.value as THREE.Color).setRGB(0.75 * brightness, 0.85 * brightness, 0.95 * brightness);
-    (this.rippleMat.uniforms.uColor.value as THREE.Color).setRGB(0.5 * brightness, 0.65 * brightness, 0.8 * brightness);
-    this.group.visible = age < 3.5;
+    this.group.visible = visible && age < 3.2;
+    if (!this.group.visible) return;
+    for (const { uniforms: u } of [this.dropMat, this.rippleMat]) {
+      u.uAge.value = age;
+      (u.uColor.value as THREE.Color).copy(color);
+    }
   }
 }
 
@@ -415,11 +462,12 @@ export function seabedHeight(x: number, z: number) {
 
 export class Seabed {
   group = new THREE.Group();
-  lanternLight: THREE.PointLight;
-  private glowMat: THREE.MeshStandardMaterial;
-  private coralMat: THREE.MeshStandardMaterial;
+  lanternLight!: THREE.PointLight;
+  private glowMat!: THREE.MeshStandardMaterial;
+  private coralMat!: THREE.MeshStandardMaterial;
 
-  constructor(anchorZ: number) {
+  /** Dibuat bertahap: pasir, batu-batu, lalu pena laut & lentera (lihat OceanScene.build) */
+  *build(anchorZ: number): Generator<undefined> {
     const size = 170;
     const geo = new THREE.PlaneGeometry(size, size, 170, 170);
     geo.rotateX(-Math.PI / 2);
@@ -462,6 +510,7 @@ diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.75, 0.95, sdN(vSandW.xz * 5.0 + 7.
     const ground = new THREE.Mesh(geo, sand);
     ground.renderOrder = -500; // sebelum ubur-ubur & partikel yang juga transparan
     this.group.add(ground);
+    yield;
 
     // Batu: ikosahedron yang permukaannya diacak
     const rockMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.06, 0.062, 0.064), roughness: 0.9 });
@@ -484,6 +533,7 @@ diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.75, 0.95, sdN(vSandW.xz * 5.0 + 7.
       rock.position.set(x, seabedHeight(x, z) + s * 0.2, z);
       rock.rotation.y = rand() * 6;
       this.group.add(rock);
+      if (i % 4 === 3) yield;
     }
 
     // Pena laut (sea pen): tangkai tipis gelap dengan polip bercahaya biru redup di ujung (bioluminesensi)

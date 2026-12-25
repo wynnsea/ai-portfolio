@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, ArrowUpRight, ExternalLink, Music2, Pause, Play, X } from "lucide-react";
@@ -16,20 +16,10 @@ import { detectMusicIntent, pauseMusic, playMusic, toggleMusic, useMusicState } 
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
 import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
+import { glideTo } from "@/lib/scroll";
 
 const ease = [0.16, 1, 0.3, 1] as const;
 const panelTransition = { duration: 0.45, ease };
-
-// Sudah melewati hero homepage atau belum: di hero, lumba-lumba & tombol "Tanya SEA AI" sudah jadi pintu ke chat
-function subscribeScroll(onChange: () => void) {
-  window.addEventListener("scroll", onChange, { passive: true });
-  window.addEventListener("resize", onChange);
-  return () => {
-    window.removeEventListener("scroll", onChange);
-    window.removeEventListener("resize", onChange);
-  };
-}
-const isPastHero = () => window.scrollY > window.innerHeight * 0.8;
 
 type Message = {
   id: number;
@@ -110,14 +100,18 @@ export function ChatLauncher() {
   const pathname = usePathname();
   const lenis = useLenis();
 
-  const pastHero = useSyncExternalStore(subscribeScroll, isPastHero, () => false);
   const launcherRef = useRef<HTMLButtonElement>(null);
   /** Tempat ubur-ubur berlabuh di kepala jendela chat */
   const slotRef = useRef<HTMLSpanElement>(null);
   const [origin, setOrigin] = useState("100% 100%");
 
   /** Jendela chat mekar dari arah ubur-ubur; posisinya dihitung dari sudut kanan bawah layar, tempat jendela itu menempel */
-  function openPanel(from: { x: number; y: number }) {
+  function openPanel(from?: { x: number; y: number }) {
+    if (!from) {
+      const jelly = launcherRef.current;
+      const q = jelly && getComputedStyle(jelly).visibility === "visible" ? jelly.getBoundingClientRect() : null;
+      from = q ? { x: q.x + q.width / 2, y: q.y + q.height / 2 } : { x: window.innerWidth, y: window.innerHeight };
+    }
     const margin = window.innerWidth < 768 ? 16 : 28;
     const right = Math.round(document.documentElement.clientWidth - margin - from.x);
     const bottom = Math.round(window.innerHeight - margin - from.y);
@@ -156,11 +150,9 @@ export function ChatLauncher() {
   }, [open]);
 
   // Komponen lain bisa membuka chat lewat event "sea:open"
+  const onRequest = useEffectEvent(() => openPanel());
   useEffect(() => {
-    const onOpen = () => {
-      setOrigin("100% 100%");
-      setOpen(true);
-    };
+    const onOpen = () => onRequest();
     window.addEventListener("sea:open", onOpen);
     return () => window.removeEventListener("sea:open", onOpen);
   }, []);
@@ -242,7 +234,7 @@ export function ChatLauncher() {
     const target = localePath(lang, splitLocale(action.href).path);
     const hash = action.href.startsWith("/#") ? action.href.slice(1) : null;
     if (hash && isHomePath(pathname ?? "/")) {
-      lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });
+      if (lenis) glideTo(lenis, hash, { offset: -24 });
     } else {
       router.push(target);
     }
@@ -432,7 +424,8 @@ export function ChatLauncher() {
       </AnimatePresence>
 
       <FreeJelly
-        away={!done || (isHomePath(pathname ?? "/") && !pastHero)}
+        away={!done}
+        surface={isHomePath(pathname ?? "/")}
         docked={open}
         busy={loading}
         label={t.open}

@@ -329,7 +329,7 @@ export function ContactForm() {
             isLimitReached ||
             Boolean(TURNSTILE_SITE_KEY && !turnstileToken)
           }
-          className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50">
+          className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-2.5 text-sm font-medium text-primary transition hover:opacity-90 disabled:cursor-blocked disabled:opacity-50">
           {busy ? (
             <>
               <Loader2 className="size-4 animate-spin" /> {t.sending}

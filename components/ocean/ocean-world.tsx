@@ -13,6 +13,7 @@
 
 import { useEffect, useRef } from "react";
 import { depthAt } from "@/components/ocean/dive";
+import { gpuIdle, markSeaReady } from "@/components/ocean/gpu";
 import { useSeaMode } from "@/components/ocean/sea-mode";
 import type { OceanScene } from "@/components/ocean/ocean-scene";
 
@@ -51,8 +52,13 @@ export function OceanWorld({
     const setOff = (off: boolean) => document.documentElement.toggleAttribute("data-ocean-off", off);
 
     (async () => {
-      const probe = document.createElement("canvas").getContext("webgl2");
-      if (!probe) return setOff(true); // fallback CSS tetap terlihat
+      const mobile = window.matchMedia("(max-width: 767px)").matches;
+      // Kanvasnya selalu terisi penuh, jadi tidak perlu kanal alfa: browser tidak usah mencampurnya dengan latar
+      const context = canvas.getContext("webgl2", { alpha: false, antialias: !mobile, powerPreference: "high-performance" });
+      if (!context) {
+        markSeaReady();
+        return setOff(true); // fallback CSS tetap terlihat
+      }
 
       // Tombol ganti tema (di hero) ditempel di atas bulan/matahari; DOM hanya ditulis saat posisinya berubah
       let orb: HTMLElement | null = null;
@@ -72,27 +78,26 @@ export function OceanWorld({
         orb.style.visibility = visible ? "" : "hidden";
       };
 
+      const discard = () => {
+        sceneRef.current?.dispose();
+        sceneRef.current = null;
+      };
       let scene: OceanScene;
       try {
-        const { OceanScene } = await import("@/components/ocean/ocean-scene");
+        const [{ OceanScene }] = await Promise.all([import("@/components/ocean/ocean-scene"), gpuIdle(context)]);
         if (disposed) return;
-        scene = new OceanScene(
-          canvas,
-          {
-            mobile: window.matchMedia("(max-width: 767px)").matches,
-            anchor: () => document.querySelector("[data-dolphin-anchor]")?.getBoundingClientRect() ?? null,
-            onOrb: placeOrb,
-          },
-          startRef.current,
-        );
+        sceneRef.current = scene = new OceanScene(canvas, context, { mobile, onOrb: placeOrb }, startRef.current);
+        scene.day = scene.dayTarget = dayTarget.current;
+        await scene.prepare(() => disposed);
       } catch (err) {
         console.error("[ocean]", err);
+        discard();
+        markSeaReady();
         return setOff(true);
       }
+      if (disposed) return discard();
+      markSeaReady();
       setOff(false);
-      sceneRef.current = scene;
-      scene.day = scene.dayTarget = dayTarget.current;
-      scene.resize();
 
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
       let raf = 0;
@@ -179,8 +184,7 @@ export function OceanWorld({
         document.removeEventListener("visibilitychange", onVisibility);
         reduce.removeEventListener("change", start);
         canvas.removeEventListener("webglcontextlost", onLost);
-        scene.dispose();
-        sceneRef.current = null;
+        discard();
       };
     })();
 

@@ -85,7 +85,7 @@ export function Preloader({ onComplete }: { onComplete: () => void }) {
       onClick={onComplete}
       variants={{ exit: { opacity: 0, transition: { duration: 0.9, ease, delay: 0.55 } } }}
       exit="exit"
-      className="fixed inset-0 z-[100] cursor-pointer overflow-hidden bg-deep text-white night:bg-abyss"
+      className="fixed inset-0 z-[100] cursor-link overflow-hidden bg-deep text-white night:bg-abyss"
     >
       {/* Langit: gradasi + bintang tipis (CSS, tanpa gambar) */}
       <div

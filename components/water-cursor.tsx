@@ -8,7 +8,8 @@ import { useEffect, useRef } from "react";
  * menangkap klik (pointer-events: none).
  *
  * Hanya aktif di perangkat dengan mouse (pointer: fine + hover) dan kalau pengunjung tidak
- * memilih "kurangi animasi". Loop animasi berhenti sendiri saat tidak ada riak.
+ * memilih "kurangi animasi". Loop berhenti dan kanvasnya disembunyikan saat tidak ada riak, jadi selama
+ * halaman digulir tidak ada lapisan selebar layar yang ikut digambar.
  */
 
 type Ripple = { x: number; y: number; maxR: number; age: number; life: number; width: number };
@@ -129,10 +130,13 @@ export function WaterCursor() {
       else {
         frame = 0;
         prevTime = 0;
+        canvas.style.visibility = "hidden";
       }
     };
     const start = () => {
-      if (!frame) frame = requestAnimationFrame(draw);
+      if (frame) return;
+      canvas.style.visibility = "visible";
+      frame = requestAnimationFrame(draw);
     };
 
     const onMove = (e: PointerEvent) => {
@@ -185,5 +189,5 @@ export function WaterCursor() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden className="pointer-events-none fixed inset-0 z-40 h-full w-full" />;
+  return <canvas ref={canvasRef} aria-hidden className="pointer-events-none invisible fixed inset-0 z-40 h-full w-full" />;
 }

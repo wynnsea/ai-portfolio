@@ -16,6 +16,9 @@ export const BOTTOM_Y = -160;
 /** Kedalaman dasar laut dalam meter (ditampilkan di pengukur) */
 export const MAX_METERS = 4200;
 
+/** Homepage: sudah digulir sekian layar saat kamera tepat di permukaan air (camY = 0). Sebelum itu masih di udara */
+export const SURFACE_AT = 0.69;
+
 /** Ketinggian kamera saat baru masuk air */
 const TOP_Y = -3;
 /** Halaman selain homepage: turun sekian satuan per satu tinggi layar scroll */

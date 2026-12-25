@@ -27,7 +27,7 @@ export function ActivityGallery({ activity, index }: { activity: Activity; index
         {photos.map((src, i) => (
           <Surface key={src} from={i === 0 ? 0 : i % 2 ? -1 : 1} delay={(i % 2) * 0.08} className={i === 0 || photos.length === 2 ? "md:col-span-2" : ""}>
             <TiltCard max={2} className="rounded-[2rem]">
-              <button type="button" onClick={() => setOpen(i)} aria-label={fmt(t.openPhoto, { n: i + 1 })} className="group block w-full cursor-zoom-in">
+              <button type="button" onClick={() => setOpen(i)} aria-label={fmt(t.openPhoto, { n: i + 1 })} className="group block w-full cursor-zoom">
                 <GlassFrame>
                   <Image
                     src={src}

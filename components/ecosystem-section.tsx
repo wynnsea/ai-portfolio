@@ -44,7 +44,7 @@ function BrowserShot({ product, t }: { product: EcosystemProduct; t: EcoText }) 
           className="object-cover object-top transition-transform duration-[1400ms] ease-expo group-hover:scale-[1.04]"
         />
         {/* Tidak tampil saat diam: di screenshot yang gelap jaring cahayanya menutupi isi aplikasinya */}
-        <Caustics className="opacity-0 transition-opacity duration-700 group-hover:opacity-20" />
+        <Caustics className="opacity-0 transition-opacity duration-700 [--flow:paused] group-hover:opacity-20 group-hover:[--flow:running]" />
       </div>
     </div>
     </TiltCard>

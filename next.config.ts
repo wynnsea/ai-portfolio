@@ -41,7 +41,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Hanya WebP: AVIF lebih kecil, tapi waktu buka di browser 1,2–2× lebih lama (terasa saat gambar masuk layar)
+    formats: ["image/webp"],
+    // Bawaan Next + 512: tanpa itu foto selebar ±400 px dikirim 640 px
+    imageSizes: [32, 48, 64, 96, 128, 256, 384, 512],
     minimumCacheTTL: 2678400, // 31 hari untuk hasil optimasi /_next/image
     remotePatterns: supabaseUrl ? [new URL(`${supabaseUrl}/storage/v1/object/public/media/**`)] : [],
   },
@@ -55,7 +58,7 @@ const nextConfig: NextConfig = {
         ? [
             // Hanya file gambar statis (bukan halaman HTML /activities atau /activities/[slug])
             {
-              source: "/:folder(images|activities|certifications|brand)/:file(.+\\.(?:avif|webp|jpg|jpeg|png|gif|svg|ico))",
+              source: "/:folder(images|activities|certifications|brand|cursors)/:file(.+\\.(?:avif|webp|jpg|jpeg|png|gif|svg|ico))",
               headers: assetCacheHeaders,
             },
           ]

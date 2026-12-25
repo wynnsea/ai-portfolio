@@ -5,6 +5,7 @@
  */
 
 import * as THREE from "three";
+import { gpuIdle, wait } from "@/components/ocean/gpu";
 import { Jelly, SEA_AI_LOOK, jellyGeometry } from "@/components/ocean/jelly";
 
 const FOV = 30;
@@ -36,16 +37,26 @@ export class JellyView {
   /** `r` = jari-jari lonceng di layar (px) */
   constructor(
     canvas: HTMLCanvasElement,
+    private context: WebGL2RenderingContext,
     private r: number,
     mobile: boolean,
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+    this.renderer = new THREE.WebGLRenderer({ canvas, context });
     this.renderer.setClearColor(0x000000, 0);
+    this.renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     this.geometry = jellyGeometry(mobile ? "low" : "high");
     this.body = new Jelly(this.geometry, SEA_AI_LOOK, 1);
     this.scene.add(this.body.mesh);
     this.resize();
-    this.renderer.compile(this.scene, this.camera);
+  }
+
+  /** Shader dikompilasi di latar lalu badannya digambar sekali tanpa terlihat, jadi halaman tidak tersendat saat ia muncul */
+  async prepare() {
+    await Promise.race([this.renderer.compileAsync(this.scene, this.camera), wait(5000)]);
+    await gpuIdle(this.context);
+    this.draw(0, 0, { x: 0, y: 0, tilt: 0, phase: 0, scale: 1, excite: 0, fade: 0 });
+    await gpuIdle(this.context);
+    this.replace();
   }
 
   resize() {
@@ -72,6 +83,11 @@ export class JellyView {
     body.u.uFade.value = pose.fade;
     camera.position.set(body.pos.x, body.pos.y, REACH / TAN / pose.scale);
     this.renderer.render(this.scene, camera);
+  }
+
+  /** Pindah `dy` px bersama air di sekitarnya: ekornya ikut, tidak terseret */
+  carry(dy: number) {
+    this.body.shift(0, -dy / this.r, 0);
   }
 
   /** Muncul di tempat baru tanpa menyeret ekornya dari tempat lama */

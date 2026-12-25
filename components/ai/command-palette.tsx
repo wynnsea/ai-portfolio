@@ -9,6 +9,7 @@ import { AiBadge } from "@/components/ai/typewriter";
 import { buildSearchIndex } from "@/lib/ai/search-index";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
+import { glideTo } from "@/lib/scroll";
 
 // Pencarian lokal instan + pencarian semantik RAG berbasis embeddings (/api/search).
 const SYNONYMS: Record<string, string[]> = {
@@ -200,8 +201,8 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
     close();
     const { path } = splitLocale(item.href.split("#")[0] || "/");
     const hash = item.href.includes("#") && path === "/" ? `#${item.href.split("#")[1]}` : null;
-    if (hash && isHomePath(pathname)) lenis?.scrollTo(hash, { offset: -24, duration: 1.4 });
-    else router.push(item.href);
+    if (!hash || !isHomePath(pathname)) router.push(item.href);
+    else if (lenis) glideTo(lenis, hash, { offset: -24 });
   }
 
   return (

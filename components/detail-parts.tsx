@@ -20,17 +20,41 @@ export function SectionLabel({ n, children }: { n?: string; children: ReactNode 
   );
 }
 
-/** Baris paling atas: tombol kembali di kiri, keterangan kecil di kanan */
+/**
+ * Panah kembali yang ekornya berupa garis air. Pasang di dalam tautan berkelas `group`: saat disorot, arusnya mengalir
+ * ke kiri sejauh dua gelombang penuh, jadi bentuk akhirnya sama persis dengan bentuk awal.
+ */
+export function BackArrow() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 44 16"
+      className="h-4 w-11 shrink-0 text-accent transition-transform duration-700 ease-in-out [mask-image:linear-gradient(90deg,#000_40%,transparent)] group-hover:-translate-x-1 group-focus-visible:-translate-x-1"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M8.6 2 2.6 8 8.6 14" />
+      {/* svg di dalam svg memotong garis tepat di ujung panah */}
+      <svg x="2.6" width="41" height="16">
+        <path
+          d="M0 8q3.5-3.8 7 0t7 0 7 0 7 0 7 0 7 0 7 0 7 0 7 0 7 0"
+          className="transition-transform duration-1000 ease-in-out group-hover:-translate-x-7 group-focus-visible:-translate-x-7"
+        />
+      </svg>
+    </svg>
+  );
+}
+
+/** Baris paling atas: tautan kembali di kiri, keterangan kecil di kanan */
 export function DetailNav({ href, back, children }: { href: string; back: string; children?: ReactNode }) {
   return (
     <Reveal className="flex items-center justify-between gap-6 text-sm">
-      <BackLink href={href} className="group inline-flex shrink-0 items-center gap-3 text-secondary transition-colors hover:text-primary day:text-primary/90">
-        <span
-          aria-hidden
-          className="grid size-9 place-items-center rounded-full bg-white ring-1 ring-line transition-[translate,background-color,color] duration-500 ease-expo group-hover:-translate-x-1 group-hover:bg-primary group-hover:text-white"
-        >
-          ←
-        </span>
+      {/* py-3 -my-3: area sentuh cukup besar di HP tanpa menggeser tata letak */}
+      <BackLink href={href} className="group -my-3 inline-flex shrink-0 items-center gap-3 py-3 text-base">
+        <BackArrow />
         {back}
       </BackLink>
       <div className="text-right text-secondary day:text-primary/90">{children}</div>

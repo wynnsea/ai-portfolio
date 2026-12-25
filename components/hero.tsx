@@ -17,6 +17,7 @@ import { ArrowDown } from "lucide-react";
 import type { SiteSettings } from "@/lib/public-api";
 import { useIntro } from "@/components/providers/intro-provider";
 import { gsap, useGSAP, MOTION_OK } from "@/lib/gsap";
+import { glideTo } from "@/lib/scroll";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { fmt } from "@/lib/i18n/format";
 import { setSeaMode, useSeaMode } from "@/components/ocean/sea-mode";
@@ -51,8 +52,16 @@ export function Hero({
 
   const scrollTo = (hash: string) => (e: React.MouseEvent) => {
     e.preventDefault();
-    if (lenis) lenis.scrollTo(hash, { duration: 1.4 });
+    if (lenis) glideTo(lenis, hash);
     else document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  /** Ubur-ubur SEA AI hidup di dalam air: turun dulu ke section berikutnya, baru jendela chatnya dibuka */
+  const askSea = () => {
+    const open = () => window.dispatchEvent(new Event("sea:open"));
+    if (!lenis) return open();
+    // Dikunci selama turun: kalau disela gulir lain, onComplete tidak terpanggil dan chat tidak jadi terbuka
+    glideTo(lenis, "#statement", { lock: true, onComplete: open });
   };
 
   useGSAP(
@@ -101,20 +110,13 @@ export function Hero({
         data-sky-orb
         aria-label={seaMode === "night" ? t.toDay : t.toNight}
         onClick={() => setSeaMode(seaMode === "night" ? "day" : "night")}
-        className="absolute left-[22.5%] top-[max(17%,110px)] z-20 size-[4.5rem] -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] focus-visible:outline-none data-[live]:fixed day:left-[calc(min(100%,50%+40rem)-20rem)] [@media(max-aspect-ratio:4/5)]:left-[72.5%] [@media(max-aspect-ratio:4/5)]:top-[max(19%,110px)] [@media(max-aspect-ratio:4/5)]:day:left-[27.5%] [[data-ocean-off]_&]:transition-[left] [[data-ocean-off]_&]:duration-1000"
+        className="absolute left-[22.5%] top-[max(17%,110px)] z-20 size-[4.5rem] -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:shadow-[inset_0_0_0_2px_var(--color-accent)] focus-visible:outline-none data-[live]:fixed day:left-[calc(min(100%,50%+40rem)-20rem)] [@media(max-aspect-ratio:4/5)]:left-[72.5%] [@media(max-aspect-ratio:4/5)]:top-[max(19%,110px)] [@media(max-aspect-ratio:4/5)]:day:left-[27.5%] [[data-ocean-off]_&]:transition-[left] [[data-ocean-off]_&]:duration-1000"
       >
         <span
           aria-hidden
           className="sky-orb absolute inset-[22%] hidden [[data-ocean-off]_&]:block"
         />
       </button>
-
-      {/* Pusat lompatan lumba-lumba 3D: hanya penanda posisi kiri-kanan yang dibaca ocean-scene.ts */}
-      <span
-        data-dolphin-anchor
-        aria-hidden
-        className="pointer-events-none absolute bottom-0 right-[calc(2%+7rem)] size-px sm:right-[calc(2%+9rem)] lg:right-[calc(7%+9rem)]"
-      />
 
       {/* Teks utama: kiri bawah, langsung di atas laut */}
       <div data-copy className="absolute inset-x-0 bottom-0 z-10 [text-shadow:0_1px_3px_rgb(3_14_26/0.55),0_2px_22px_rgb(3_14_26/0.6)]">
@@ -170,7 +172,7 @@ export function Hero({
                 </a>
                 <button
                   type="button"
-                  onClick={() => window.dispatchEvent(new Event("sea:open"))}
+                  onClick={askSea}
                   className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm text-white ring-1 ring-white/30 transition-colors duration-500 hover:bg-white/10"
                 >
                   <span aria-hidden className="font-jp">

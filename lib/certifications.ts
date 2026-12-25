@@ -27,7 +27,7 @@ export const certifications: Certification[] = [
     issuer: "Japan Foundation & JEES",
     year: "Des 2024",
     note: "Ujian kemampuan bahasa Jepang, tingkat N4",
-    cover: "/certifications/jlpt-n4.jpg",
+    cover: "/certifications/jlpt-n4.webp",
   },
   {
     title: "Junior Web Developer",
@@ -38,7 +38,7 @@ export const certifications: Certification[] = [
     issuer: "BNSP · LSP Teknologi Digital",
     year: "2026",
     note: "Sertifikat kompetensi Pengembang Web Pratama, berlaku 3 tahun",
-    cover: "/certifications/junior-web-developer.jpg",
+    cover: "/certifications/junior-web-developer.webp",
   },
   {
     title: "TOEFL Prediction",
@@ -50,7 +50,7 @@ export const certifications: Certification[] = [
     year: "2025",
     score: "477",
     note: "Listening 47 · Structure 50 · Reading 46",
-    cover: "/certifications/toefl.jpg",
+    cover: "/certifications/toefl.webp",
   },
   {
     title: "iTEP Essential",
@@ -62,7 +62,7 @@ export const certifications: Certification[] = [
     year: "2025",
     score: "B1",
     note: "Tingkat menengah (CEFR B1)",
-    cover: "/certifications/itep.jpg",
+    cover: "/certifications/itep.webp",
     // credentialUrl: "https://www.iteptest.com/certificate?c=...", // isi kode verifikasi dari sertifikat
   },
 ];

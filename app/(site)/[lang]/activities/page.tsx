@@ -13,6 +13,7 @@ import { GlassFrame } from "@/components/ocean/porthole";
 import { RippleTitle } from "@/components/ocean/ripple-title";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
+import { BackArrow } from "@/components/detail-parts";
 import { GallerySkeleton } from "@/components/page-skeleton";
 import { fmt, getDictionary, hasLocale, localeMeta, localePath, type Locale } from "@/lib/i18n";
 import { languageAlternates } from "@/lib/i18n/seo";
@@ -129,16 +130,14 @@ async function GalleryContent({ params }: { params: PageProps<"/[lang]/activitie
                 <p className="mt-4 text-xs uppercase tracking-[0.2em] text-accent">
                   {fmt(t.galleryMeta, { events: activities.length, photos: photoCount })}
                 </p>
-                <div className="mt-8 flex flex-wrap gap-3 font-sans">
-                  <Link
-                    href={localePath(lang, "/#activities")}
-                    className="rounded-full bg-white px-5 py-2.5 text-sm text-primary ring-1 ring-line transition-colors hover:bg-primary hover:text-white"
-                  >
-                    ← {t.backHome}
+                <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <Link href={localePath(lang, "/#activities")} className="group -my-3 inline-flex items-center gap-3 py-3 text-base">
+                    <BackArrow />
+                    {t.backHome}
                   </Link>
                   <Link
                     href={localePath(lang, "/#contact")}
-                    className="rounded-full bg-primary px-5 py-2.5 text-sm text-white transition-opacity hover:opacity-90"
+                    className="rounded-full bg-primary px-5 py-2.5 font-sans text-sm text-white transition-opacity hover:opacity-90"
                   >
                     {getDictionary(lang).nav.contact}
                   </Link>

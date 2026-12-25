@@ -36,7 +36,7 @@ export const activities: Activity[] = [
     kanji: "卒",
     tone: "dark",
     category: "Program",
-    photos: ["/activities/nusantara-data-center-academy.jpg"],
+    photos: ["/activities/nusantara-data-center-academy.webp"],
   },
   {
     title: "Bunkasai",
@@ -49,7 +49,7 @@ export const activities: Activity[] = [
     kanji: "祭",
     tone: "mid",
     category: "Facilitator",
-    photos: ["/activities/fasilitator-bunkasai.jpg"],
+    photos: ["/activities/fasilitator-bunkasai.webp"],
   },
   {
     title: "Learning Factory PT Minori",
@@ -62,7 +62,7 @@ export const activities: Activity[] = [
     kanji: "工",
     tone: "dark",
     category: "Industry",
-    photos: ["/activities/learning-factory-minori.jpg"],
+    photos: ["/activities/learning-factory-minori.webp"],
   },
   {
     title: "HI Tech Berbagi",
@@ -74,7 +74,7 @@ export const activities: Activity[] = [
     kanji: "分",
     tone: "mid",
     category: "Social",
-    photos: ["/activities/hi-tech-berbagi.jpg"],
+    photos: ["/activities/hi-tech-berbagi.webp"],
     focus: "50% 78%",
   },
   {
@@ -87,6 +87,6 @@ export const activities: Activity[] = [
     kanji: "絆",
     tone: "dark",
     category: "Community",
-    photos: ["/activities/makrab-hima-ti.jpg"],
+    photos: ["/activities/makrab-hima-ti.webp"],
   },
 ];

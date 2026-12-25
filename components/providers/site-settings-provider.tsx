@@ -37,16 +37,21 @@ export function SiteSettingsProvider({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (settingsCache.has(lang)) return;
     let active = true;
-    // Klien Supabase (±60 KB) dimuat terpisah setelah halaman tampil, bukan di bundle awal
-    import("@/lib/public-api")
-      .then(({ getPublicSettings }) => getPublicSettings(lang))
-      .then((result) => {
-        settingsCache.set(lang, result);
-        if (active) setLoaded({ lang, data: result });
-      })
-      .catch((error: unknown) => {
-        console.error("Gagal memuat pengaturan portfolio dari API.", error);
-      });
+    const load = () => {
+      if (!active) return;
+      import("@/lib/public-api")
+        .then(({ getPublicSettings }) => getPublicSettings(lang))
+        .then((result) => {
+          settingsCache.set(lang, result);
+          if (active) setLoaded({ lang, data: result });
+        })
+        .catch((error: unknown) => {
+          console.error("Gagal memuat pengaturan portfolio dari API.", error);
+        });
+    };
+    // Klien Supabase (±60 KB) dimuat terpisah saat browser senggang, jadi tidak berebut dengan animasi pembuka
+    if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 });
+    else setTimeout(load, 1500);
 
     return () => {
       active = false;

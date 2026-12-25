@@ -67,15 +67,16 @@ app/
   globals.css          token desain (@theme), font, utilitas (text-outline, kelas laut, dll.)
 components/
   *-section.tsx        satu file per section homepage
-  motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced
+  motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced, IdleLoops
   providers/           smooth scroll (Lenis), intro/preloader, scroll manager, site settings
   admin/               shell, crud-page (generik), resources (konfigurasi tiap menu), ui
   ocean/               laut 3D semua halaman publik (three.js) dan komponen bertema laut, lihat bagian 5
-  detail-parts.tsx     bagian bersama halaman detail: DetailNav, MetaPanel, SectionLabel, NextDive
+  detail-parts.tsx     bagian bersama halaman detail: DetailNav, BackArrow, MetaPanel, SectionLabel, NextDive
   not-found-content.tsx, water-cursor.tsx, preloader.tsx
   wave.tsx, wave-dolphin.tsx, dolphin-mascot.tsx   sudah tidak dipakai (sisa tampilan lama)
 lib/
   site.ts              data statis situs + menu navbar
+  scroll.ts            posisi gulir bersama (`scrollTop`) dan lompatan tenang ke section (`glideTo`)
   ecosystem.ts         daftar produk section Ekosistem
   public-api.ts        pembacaan data publik dari Supabase (ter-cache)
   projects.ts, posts.ts, certifications.ts, activities.ts
@@ -85,6 +86,7 @@ lib/
 public/images/
   projects/<slug>.webp   cover proyek
   ecosystem/<id>.webp    screenshot produk ekosistem
+public/cursors/        kursor buatan sendiri: SVG 32×32 + WebP 64×64 untuk Safari
 supabase/migrations/   file SQL bernomor tanggal (YYYYMMDDHHMMSS_nama.sql)
 docs/                  dokumen ini + brief lain
 ```
@@ -177,9 +179,12 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   | File di `components/ocean/` | Isi |
   |---|---|
   | `sea-backdrop.tsx`, `ocean-world.tsx` | pemasangan, kanvas, loop render, hemat daya |
+  | `gpu.ts` | menunggu kartu grafis senggang tanpa membekukan halaman (`gpuIdle`), giliran antar kanvas (`seaReady`) |
   | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni per kedalaman |
   | `ocean-shader.ts` | latar tak terhingga: langit, permukaan, bawah air, god rays |
-  | `cetacean.ts`, `life.ts` | lumba-lumba & paus prosedural; ikan, salju laut, gelembung, dasar laut |
+  | `cetacean.ts` | bentuk, kulit, dan pantulan lumba-lumba & paus (prosedural, tanpa berkas model) |
+  | `swimmer.ts`, `leap.ts` | cara mereka berenang; jalur bernapas & melompat di hero |
+  | `life.ts` | cipratan air, ikan, salju laut, gelembung, dasar laut |
   | `jelly.ts` | satu model ubur-ubur 3D untuk semua: 6 jenis liar (`JELLY_LOOKS`) dan SEA AI (`SEA_AI_LOOK`) |
   | `jelly-bloom.ts` | kawanan ubur-ubur liar di laut dalam (y −62 sampai −152), jenis & tempatnya acak tiap kunjungan |
   | `free-jelly.tsx`, `roam.ts`, `jelly-view.ts` | ubur-ubur SEA AI yang berenang di atas halaman: perilaku, arah renang, dan kanvasnya |
@@ -197,6 +202,10 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   - Ubur-ubur dan ikan bisa lewat tepat di belakang tulisan. `text-secondary` di dalam `.sea-ink` punya `text-shadow` gelap
     untuk itu; jangan dihapus, dan jangan menaikkan `uGlow` di `jelly-bloom.ts` tanpa mengukur ulang kontras teks kecil.
   - `Caustics` jangan dipasang di atas screenshot yang isinya perlu dibaca (mis. Ekosistem): cukup muncul tipis saat hover.
+  - Lumba-lumba dan paus digerakkan lewat **kepalanya saja** (`follow` untuk jalur pasti, `chase` untuk mengejar titik); badan
+    mengikuti jejaknya, jadi jangan memutar mesh-nya langsung. Pemandu berganti peran (beraksi di hero ↔ menemani kamera)
+    hanya saat seluruh badannya di dalam air, sedangkan keluarga lumba-lumba tetap di kedalamannya dan tertinggal saat halaman
+    digulir. Setelah mengubah shader kulitnya, naikkan `customProgramCacheKey`.
   - **Di dalam `.sea-ink`, `white` berarti kaca gelap.** Untuk putih asli pakai token `foam` (`text-foam`, `ring-foam/20`).
   - Semua section dan halaman berada **langsung di atas laut**, tanpa latar sendiri dan tanpa ombak pemisah. Kelas `sea-ink`
     dipasang di section homepage atau di `<main>` halaman detail. Elemen yang harus tetap berpalet terang diberi `sea-keep`.
@@ -214,7 +223,17 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   - Preloader: lentera chōchin bertuliskan 海 dengan label kertas berisi persen; klik di mana saja untuk melewati. Warna kertas
     lentera memakai hex langsung di `preloader.tsx` karena tidak dipakai di tempat lain.
 - Easing standar: `ease-expo` (cubic-bezier 0.16, 1, 0.3, 1). Durasi transisi biasanya 500 ms untuk hover dan 1000 sampai 1200 ms untuk gerakan besar.
-- Scrollbar disembunyikan. Ada water cursor dan preloader; jangan menambah efek kursor atau loader lain.
+- **Lompat ke section selalu lewat `glideTo()`** (`lib/scroll.ts`): menu, tombol hero, panah ke atas, pencarian, SEA AI. Makin
+  jauh makin lama (paling lama 4 detik), berangkat dan berhentinya pelan. Jangan memanggil `lenis.scrollTo` dengan durasi sendiri.
+- Tautan kembali memakai `BackArrow` (panah berekor garis air) di dalam tautan berkelas `group`, tanpa lingkaran atau kotak.
+- **Kursor buatan sendiri**, bukan bawaan sistem: panahnya lumba-lumba dari logo (moncong = titik klik), di atas tautan & tombol
+  ia berwarna toska dengan percikan air, isian memakai garis berujung ekor lumba-lumba. Token `--cursor-*` di `@theme`,
+  aturannya di layer `base` dalam `globals.css`, jadi tautan, tombol, dan isian baru otomatis ikut. Untuk keadaan khusus pakai
+  `cursor-zoom` dan `cursor-blocked`, bukan `cursor-zoom-in` / `cursor-not-allowed` bawaan. Ukurannya jangan lebih dari 32×32
+  (lebih besar = browser menolaknya di tepi layar) dan jangan diganti elemen yang mengejar mouse. Admin memakai kursor biasa.
+- Scrollbar disembunyikan. Ada jejak air di belakang kursor dan preloader; jangan menambah efek kursor atau loader lain.
+- **Logo lumba-lumba hanya untuk ikon tab browser** (`app/favicon.ico`, `app/icon.png`; tetap ICO/PNG karena browser tidak
+  menerima WebP di sana). Navbar tetap teks Wynnsea saja, tanpa ikon di sampingnya.
 - **Semua yang muncul setelah diklik wajib punya animasi masuk & keluar** (dropdown, popup, panel, pesan error, isi tab).
   Pakai `AnimatePresence` + `motion`, atau helper di `components/motion/presence.tsx`:
   `Collapse` (buka/tutup dengan tinggi + fade; jarak pakai padding di `className`), `Swap` (fade silang saat isi berganti),
@@ -271,9 +290,11 @@ Untuk section baru, **buat varian header baru** di file itu, jangan menyalin var
 ### Hero
 
 `components/hero.tsx`: **tanpa foto**. Laut 3D adalah visual utamanya. Isi di kiri bawah: pill ketersediaan, judul serif
-besar (baris kedua miring), perkenalan singkat, dua tombol ("Lihat karya" ke #projects, "Tanya SEA AI" membuka chat lewat
-event `sea:open`), dan statistik. Di kanan, lumba-lumba 3D berenang lalu melompat; posisi kiri-kanannya mengikuti
-`[data-dolphin-anchor]`. Lumba-lumba itu murni pemandangan: **jangan beri balon kata, label, atau area klik**.
+besar (baris kedua miring), perkenalan singkat, dua tombol ("Lihat karya" ke #projects, "Tanya SEA AI"), dan statistik.
+"Tanya SEA AI" **turun dulu ke section berikutnya**, tempat ubur-uburnya hidup, baru membuka chat (event `sea:open`).
+Di kanan, lumba-lumba 3D muncul bernapas lalu melompat (`leap.ts`). Lompatannya sengaja tegak supaya muat di ruang kosong di
+samping judul; di layar tegak ia di tengah, di atas judul. Lumba-lumba itu murni pemandangan: **jangan beri balon kata,
+label, atau area klik**.
 Judul harus selalu pas dua baris (Jepang di HP boleh tiga): ukurannya dihitung dari `TITLE_EM` di `hero.tsx`, yaitu lebar baris
 terpanjang per bahasa. Ukur ulang kalau teks judulnya diganti, supaya tidak naik ke balik navbar di layar pendek.
 Tema malam/siang diganti dengan **mengklik bulan/matahari**: bulan berubah jadi matahari dan menyeberang ke sisi langit
@@ -291,13 +312,16 @@ Keterbacaan teks hero datang dari air dekat kamera yang digelapkan di `ocean-sha
 
 `components/chat-launcher.tsx` + `components/ocean/free-jelly.tsx`: tombol chat adalah **ubur-ubur yang berenang bebas** di
 layar. Diklik = jendela chat terbuka dari arahnya, lalu ia berenang masuk ke kepala jendela itu dan jadi avatarnya; saat chat
-ditutup ia keluar lagi. Saat SEA AI menyusun jawaban, denyutnya lebih cepat.
+ditutup ia keluar lagi. Berangkatnya pelan (`glide`), makin jauh makin lama, dan ia naik ke tempatnya dari bawah: jangan
+dipercepat, supaya tidak terkesan terburu-buru. Saat SEA AI menyusun jawaban, denyutnya lebih cepat.
 - **Jangan beri label, tooltip, balon, cincin, atau bingkai.** Ubur-uburnya sendiri adalah tombolnya (cukup `aria-label`).
 - Ia beristirahat di tempat kosong, menghindari tombol dan tulisan, dan diam saat kursor mendekat. Kalau menutupi tombol
   kecil, kliknya diteruskan ke tombol itu (`controlAt`).
 - Pencarian tempat kosong memakai `elementsFromPoint` yang memaksa browser menghitung tata letak: jangan dijalankan saat
   halaman digulir.
-- Disembunyikan (`inert`) di hero homepage karena tombol "Tanya SEA AI" sudah ada, dan saat menu HP terbuka.
+- Di homepage ia tidak naik ke hero (di sana udara, dan tombol "Tanya SEA AI" sudah ada): saat halaman digulir naik ia
+  tertahan di bawah permukaan air (`SURFACE_AT` di `dive.ts`) lalu tertinggal di bawah layar bersama halaman. Jangan
+  dihilangkan dengan fade atau berenang pergi. Saat menu HP terbuka ia disembunyikan.
 - Reduced motion: diam di kanan bawah. Tanpa WebGL: versi SVG (`sea-jelly.tsx` + CSS `.jelly-*`).
 - Tempat avatar di kepala chat (`slotRef`) sengaja kosong. Jendela chat (`.sea-panel`) kaca laut dalam, gelap di mode malam
   maupun siang.
@@ -333,8 +357,9 @@ Aturan:
 - Kalau section perlu di navbar, tambahkan ke `nav` di `lib/site.ts` dan cek navbar desktop masih muat di lebar 1024 px.
 - Kartu: `sea-glass rounded-[2rem] p-6 md:p-9`, atau `bg-white ring-1 ring-line` untuk yang lebih pekat. Chip/tag: `rounded-full bg-tertiary px-2.5 py-1 text-[11px] text-primary`. Tautan teks: `border-b border-primary pb-0.5 text-sm font-medium` dengan panah `↗` untuk tautan luar.
 - Grid desktop memakai 12 kolom (`lg:grid-cols-12`) dengan span tidak seragam supaya tidak terlihat seperti template.
-- Gambar selalu lewat `next/image`, format `.webp`, dengan `sizes` yang benar. Foto yang dipotong (`object-cover`) butuh `sizes`
-  lebih besar dari lebar kotaknya, kalau tidak hasilnya buram.
+- Gambar selalu lewat `next/image`, dengan berkas sumber `.webp` (termasuk foto kegiatan & sertifikat) dan `sizes` yang benar.
+  Foto yang dipotong (`object-cover`) butuh `sizes` lebih besar dari lebar kotaknya, kalau tidak hasilnya buram.
+  Pengecualian format: `images/wyn.jpg`, karena pembuat gambar pratinjau tautan (`opengraph-image.tsx`) hanya menerima JPG/PNG.
 - Tautan keluar: `target="_blank" rel="noopener noreferrer"` dan `aria-label` yang menyebut "tab baru".
 - Elemen dekoratif selalu `aria-hidden` dan `pointer-events-none select-none`.
 
@@ -383,8 +408,18 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
   (kartu orbit hero, kartu parallax, form di footer). Blur dihitung ulang tiap frame dan paling memberatkan. Pakai latar
   hampir solid (`bg-white/95`). Blur boleh untuk overlay yang hanya muncul sesaat (modal, lightbox, panel chat) dan navbar (`backdrop-blur-md`, bukan `-xl`).
 - Animasi yang berjalan terus (ticker GSAP, rotasi `repeat: -1`) **dijeda saat section tidak terlihat** (ScrollTrigger `onToggle`).
+  Animasi CSS yang berulang (`infinite`) dilepas otomatis oleh `IdleLoops` saat di luar layar: **daftarkan kelasnya di `LOOPS`**
+  (`components/motion/idle-loops.tsx`). Tiap animasi CSS dihitung browser setiap bingkai, juga yang tidak terlihat.
+- **Jangan membaca `window.scrollY`, `getBoundingClientRect`, atau `offsetHeight` di dalam sesuatu yang berjalan tiap bingkai
+  atau tiap gulir.** Posisi gulir ambil dari `scrollTop()` (`lib/scroll.ts`); section yang aktif dari `IntersectionObserver`.
+- Teks yang berubah tiap bingkai (mis. angka meter di `depth-gauge.tsx`) diganti lewat `firstChild.nodeValue`, bukan
+  `textContent`: mengosongkan elemen membuat semua aturan `body:has(...)` diperiksa ulang dan ratusan elemen dihitung lagi.
+- Kerja berat WebGL (membuat konteks, menyiapkan shader) dipecah dan diselingi `gpuIdle()`, dan kanvas kedua menunggu
+  `seaReady`. Penghuni laut baru dibuat di `build()` dan ikut digambar sekali di `prepare()` (`ocean-scene.ts`), supaya
+  halaman tidak tersendat saat ia pertama kali masuk layar.
+- Skrip pihak ketiga dimuat saat dibutuhkan (Turnstile: ketika formulir kontak tinggal dua layar lagi).
 - Gambar lokal (`/images/...`) lewat `next/image` **tanpa** `unoptimized` supaya otomatis dikecilkan sesuai `sizes`.
-  `unoptimized` hanya untuk URL luar (Supabase Storage).
+  `unoptimized` hanya untuk URL luar (Supabase Storage). Keluarannya WebP saja (`formats` di `next.config.ts`, keputusan user).
 - Library besar yang tidak dibutuhkan untuk tampilan pertama dimuat dengan `import()` saat dipakai
   (contoh: klien Supabase di `site-settings-provider` dan `command-palette`).
 - Font: hanya muat gaya yang dipakai (Lora tanpa italic); font yang baru terlihat setelah scroll pakai `preload: false`.

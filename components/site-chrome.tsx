@@ -7,6 +7,7 @@ import { ChatLauncher } from "@/components/chat-launcher";
 import { InlineScript } from "@/components/inline-script";
 import { CommandPalette } from "@/components/ai/command-palette";
 import { VisitTracker } from "@/components/visit-tracker";
+import { IdleLoops } from "@/components/motion/idle-loops";
 import { WaterCursor } from "@/components/water-cursor";
 import { MusicEngine } from "@/components/music/music-engine";
 import { buildSearchIndex } from "@/lib/ai/search-index";
@@ -40,6 +41,7 @@ export function SiteChrome({ children, lang, diveStart }: { children: React.Reac
             <ChatLauncher />
             <CommandPalette items={buildSearchIndex([], [], lang)} />
             <VisitTracker />
+            <IdleLoops />
             <WaterCursor />
             <MusicEngine />
           </IntroProvider>

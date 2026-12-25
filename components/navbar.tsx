@@ -15,6 +15,7 @@ import { LanguageSwitcher } from "@/components/language-switcher";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { isHomePath } from "@/lib/i18n/config";
 import { fmt } from "@/lib/i18n/format";
+import { glideTo, scrollTop } from "@/lib/scroll";
 import type { Dictionary } from "@/lib/i18n";
 
 // Kunci label menu di kamus untuk tiap anchor section
@@ -42,78 +43,61 @@ export function Navbar() {
   const label = (hash: string, fallback: string) => (NAV_KEYS[hash] ? t.nav[NAV_KEYS[hash]] : fallback);
   const [active, setActive] = useState<string | null>(null);
 
-  // Penanda menu aktif: section terakhir yang bagian atasnya sudah melewati 40% tinggi layar
+  // Penanda menu aktif: section terakhir yang bagian atasnya sudah melewati 40% tinggi layar. Bidang amatnya membentang dari
+  // jauh di atas halaman sampai garis itu, jadi browser sendiri yang mengabari; posisi section tidak diukur tiap frame
   useEffect(() => {
     if (!isHome) return;
     const hashes = [...site.nav.map((item) => item.href), "#contact"];
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const line = window.innerHeight * 0.4;
-      let found: string | null = null;
+    const seen = new Map<string, Element>();
+    const passed = new Set<string>();
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) passed[e.isIntersecting ? "add" : "delete"](`#${e.target.id}`);
+        setActive(hashes.findLast((hash) => passed.has(hash)) ?? null);
+      },
+      { rootMargin: "1000000px 0px -60% 0px" },
+    );
+    // Section dikirim bertahap (Suspense), jadi yang belum ada dicari lagi saat halaman digulir
+    const watch = () => {
       for (const hash of hashes) {
+        if (seen.get(hash)?.isConnected) continue;
         const el = document.querySelector(hash);
-        if (el && el.getBoundingClientRect().top <= line) found = hash;
+        if (!el) continue;
+        seen.set(hash, el);
+        io.observe(el);
       }
-      setActive(found);
     };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    frame = requestAnimationFrame(update);
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    watch();
+    window.addEventListener("scroll", watch, { passive: true });
     return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("scroll", watch);
+      io.disconnect();
     };
   }, [isHome]);
   const current = isHome ? active : null;
 
   // Sembunyi saat scroll ke bawah, muncul lagi saat scroll ke atas (selalu tampil di dekat puncak halaman)
   const [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    let last = window.scrollY;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const y = window.scrollY;
-      const delta = y - last;
-      if (y < 80) setHidden(false);
-      else if (delta > 6) setHidden(true);
-      else if (delta < -6) setHidden(false);
-      if (Math.abs(delta) > 6 || y < 80) last = y;
-    };
-    const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", onScroll);
-    };
-  }, []);
   // Homepage desktop: setelah hero lewat, navbar pindah jadi dock di bawah layar (seperti papan di dermaga)
   const [pastHero, setPastHero] = useState(false);
   const [desktop, setDesktop] = useState(false);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
     const onMq = () => setDesktop(mq.matches);
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      setPastHero(window.scrollY > window.innerHeight * 0.8);
-    };
+    let last = scrollTop();
     const onScroll = () => {
-      if (!frame) frame = requestAnimationFrame(update);
+      const y = scrollTop();
+      const delta = y - last;
+      if (y < 80) setHidden(false);
+      else if (Math.abs(delta) > 6) setHidden(delta > 0);
+      if (Math.abs(delta) > 6 || y < 80) last = y;
+      setPastHero(y > window.innerHeight * 0.8);
     };
     onMq();
-    update();
+    onScroll();
     mq.addEventListener("change", onMq);
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
-      cancelAnimationFrame(frame);
       mq.removeEventListener("change", onMq);
       window.removeEventListener("scroll", onScroll);
     };
@@ -127,7 +111,7 @@ export function Navbar() {
     setOpen(false);
     if (!isHome) return;
     e.preventDefault();
-    const scroll = () => lenis?.scrollTo(hash === "#home" ? 0 : hash, { offset: -24, duration: 1.4, force: true });
+    const scroll = () => lenis && glideTo(lenis, hash === "#home" ? 0 : hash, { offset: -24, force: true });
     // Kalau dipanggil dari menu mobile, tunggu kunci scroll dilepas dulu
     if (wasOpen) setTimeout(scroll, 60);
     else scroll();
@@ -364,7 +348,7 @@ export function Navbar() {
             <span aria-hidden className="mx-1 h-5 w-px bg-line" />
             <button
               type="button"
-              onClick={() => lenis?.scrollTo(0, { duration: 1.6 })}
+              onClick={() => lenis && glideTo(lenis, 0)}
               aria-label={t.nav.backToTop}
               className="grid size-9 place-items-center rounded-full text-secondary transition-colors hover:bg-tertiary hover:text-primary"
             >
