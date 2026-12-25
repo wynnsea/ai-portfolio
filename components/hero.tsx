@@ -11,7 +11,7 @@
  * Gerak masuk memakai GSAP dan menunggu preloader selesai; tanpa gerak (reduced motion) semuanya langsung tampil.
  */
 
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import { useLenis } from "lenis/react";
 import { ArrowDown } from "lucide-react";
 import type { SiteSettings } from "@/lib/public-api";
@@ -29,6 +29,8 @@ import { setSeaMode, useSeaMode } from "@/components/ocean/sea-mode";
  */
 const TITLE_EM = { en: 6.95, id: 7.9, ja: 11 };
 
+const noopSubscribe = () => () => {};
+
 export function Hero({
   settings,
   projectCount,
@@ -43,6 +45,8 @@ export function Hero({
   const rootRef = useRef<HTMLElement>(null);
   const introRef = useRef<gsap.core.Timeline | null>(null);
   const seaMode = useSeaMode();
+  /** Teksnya masih HTML kiriman server (halaman baru dibuka), bukan hasil pindah halaman */
+  const fromServer = useSyncExternalStore(noopSubscribe, () => false, () => true);
 
   const { lang, t: dict, href } = useI18n();
   const t = dict.hero;
@@ -72,15 +76,19 @@ export function Hero({
       const mm = gsap.matchMedia();
 
       mm.add(MOTION_OK, () => {
-        // Keadaan awal sebelum intro selesai. y: 0 eksplisit supaya sisa transform (StrictMode) tidak terbaca sebagai px.
-        gsap.set(q("[data-line]"), { y: 0, yPercent: 110 });
-        gsap.set(q("[data-fade]"), { autoAlpha: 0, y: 24 });
+        // Teks yang sudah terlihat sejak HTML pertama dibiarkan di tempatnya. Kalau disembunyikan dulu supaya bisa masuk
+        // dengan animasi, ia terlihat berkedip. Selama preloader diputar teksnya memang masih tertutup
+        if (!fromServer || document.documentElement.dataset.intro === "playing") {
+          // y: 0 eksplisit supaya sisa transform (StrictMode) tidak terbaca sebagai px
+          gsap.set(q("[data-line]"), { y: 0, yPercent: 130 });
+          gsap.set(q("[data-fade]"), { autoAlpha: 0, y: 24 });
 
-        const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
-        tl.to(q("[data-line]"), { y: 0, yPercent: 0, duration: 1.5, stagger: 0.14 }, 0.15)
-          .to(q("[data-fade]"), { autoAlpha: 1, y: 0, duration: 1.1, stagger: 0.08 }, 0.55);
-        introRef.current = tl;
-        if (done) tl.play();
+          const tl = gsap.timeline({ paused: true, defaults: { ease: "expo.out" } });
+          tl.to(q("[data-line]"), { y: 0, yPercent: 0, duration: 1.5, stagger: 0.14 }, 0)
+            .to(q("[data-fade]"), { autoAlpha: 1, y: 0, duration: 1.1, stagger: 0.08 }, 0.4);
+          introRef.current = tl;
+          if (done) tl.play();
+        }
 
         // Saat digulir: teks naik & memudar
         const scrub = { trigger: root, start: "top top", end: "bottom top", scrub: 1 };

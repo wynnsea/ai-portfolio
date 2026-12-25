@@ -389,6 +389,13 @@ const id = {
     search: "Cari halaman",
     ask: "Tanya SEA AI",
   },
+  /** Halaman yang gagal ditampilkan (error.tsx & global-error.tsx) */
+  error: {
+    label: "Terjadi kesalahan",
+    headline: "Lautnya sedang bergejolak.",
+    body: "Halaman ini gagal ditampilkan. Silakan coba lagi sebentar lagi.",
+    retry: "Coba lagi",
+  },
 };
 
 export default id;

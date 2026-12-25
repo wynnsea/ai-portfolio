@@ -445,7 +445,7 @@ export function Settings() {
               <Toggle checked={chatbot} onChange={setChatbot} label="Chatbot SEA AI" />
             </Row>
 
-            <Row title="Animasi intro" desc="Preloader animasi selamat datang saat pengunjung membuka website">
+            <Row title="Animasi intro" desc="Preloader homepage: naik dari dasar laut ke permukaan, sekali per sesi">
               <Toggle checked={preloader} onChange={setPreloader} label="Animasi intro" />
             </Row>
 

@@ -15,8 +15,8 @@ import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
 import { BackArrow } from "@/components/detail-parts";
 import { GallerySkeleton } from "@/components/page-skeleton";
-import { fmt, getDictionary, hasLocale, localeMeta, localePath, type Locale } from "@/lib/i18n";
-import { languageAlternates } from "@/lib/i18n/seo";
+import { fmt, getDictionary, hasLocale, localePath, type Locale } from "@/lib/i18n";
+import { languageAlternates, shareCard } from "@/lib/i18n/seo";
 
 /*
  * Galeri kegiatan: semua foto dari semua kegiatan dalam kolase (masonry) di tengah kawanan ikan. Foto berona air dan
@@ -33,7 +33,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/activities
     title: t.galleryTitleMeta,
     description: t.galleryDesc,
     alternates: { canonical: localePath(lang, "/activities"), languages: languageAlternates("/activities") },
-    openGraph: { locale: localeMeta[lang].og, title: t.galleryTitleMeta, description: t.galleryDesc, url: localePath(lang, "/activities") },
+    ...shareCard({ lang, path: "/activities", title: t.galleryTitleMeta, description: t.galleryDesc }),
   };
 }
 

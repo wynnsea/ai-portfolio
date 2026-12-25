@@ -19,8 +19,8 @@ import { Surface } from "@/components/ocean/surface";
 import { ContactFooter } from "@/components/contact-footer";
 import { ProjectDetailSkeleton } from "@/components/page-skeleton";
 import { ProjectExplainer } from "@/components/ai/project-explainer";
-import { fmt, getDictionary, hasLocale, localeMeta, localePath, type Locale } from "@/lib/i18n";
-import { languageAlternates } from "@/lib/i18n/seo";
+import { fmt, getDictionary, hasLocale, localePath, type Locale } from "@/lib/i18n";
+import { languageAlternates, shareCard } from "@/lib/i18n/seo";
 
 export const instant = false;
 
@@ -30,26 +30,18 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/projects/[
   const project = await getCachedPublicProject(slug, lang);
   if (!project) return {};
   const path = `/projects/${encodeURIComponent(project.slug)}`;
-
-  const image = project.cover || "/opengraph-image";
   return {
     title: project.title,
     description: project.summary,
     alternates: { canonical: localePath(lang, path), languages: languageAlternates(path) },
-    openGraph: {
-      type: "article",
-      locale: localeMeta[lang].og,
+    ...shareCard({
+      lang,
+      path,
       title: `${project.title} · ${project.category}`,
       description: project.summary,
-      url: localePath(lang, path),
-      images: [{ url: image, alt: project.title }],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: project.title,
-      description: project.summary,
-      images: [image],
-    },
+      cover: { src: project.cover, alt: project.title },
+      article: {},
+    }),
   };
 }
 

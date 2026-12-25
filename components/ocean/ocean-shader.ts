@@ -297,16 +297,16 @@ vec3 underScene(vec3 ro, vec3 rd) {
       vec2 g = waveGrad(p.xz, t * 0.6);
       vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
       vec3 refr = refract(rd, -n, 1.333);
-      vec3 surf;
+      // Pantulan total: dari bawah, permukaan jauh tampak seperti cermin keperakan yang bergelombang
+      float crest = clamp(length(g) * 2.5, 0.0, 1.0);
+      vec3 surf = underBase(max(depth - 2.0, 0.0), 0.7) * (1.1 + 1.8 * crest) + lc * tint * crest * mix(0.004, 0.03, uDay);
       if (dot(refr, refr) > 0.0) {
+        // Jendela Snell: di sini langit terlihat. Makin ke tepi makin banyak yang terpantul (Fresnel), jadi batasnya halus
         vec3 r = normalize(refr);
-        surf = skyColor(r, false) * 0.85 + lc * pow(max(dot(r, ld), 0.0), 180.0) * mix(1.2, 4.0, uDay);
-      } else {
-        // Pantulan total: dari bawah, permukaan jauh tampak seperti cermin keperakan yang bergelombang
-        float crest = clamp(length(g) * 2.5, 0.0, 1.0);
-        surf = underBase(max(depth - 2.0, 0.0), 0.7) * (1.1 + 1.8 * crest) + lc * tint * crest * mix(0.004, 0.03, uDay);
+        vec3 sky = skyColor(r, false) * 0.85 + lc * pow(max(dot(r, ld), 0.0), 180.0) * mix(1.2, 4.0, uDay);
+        surf = mix(surf, sky, 1.0 - pow(1.0 - clamp(dot(r, n), 0.0, 1.0), 5.0));
       }
-      col = mix(col, surf, exp(-t * mix(0.05, 0.03, uDay)));
+      col = mix(col, surf, exp(-t * mix(0.05, 0.03, uDay)) * sqrt(sun));
     }
   }
 

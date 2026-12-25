@@ -4,7 +4,8 @@
  *
  * Alur kamera (lihat dive.ts): di hero homepage kamera di atas air menghadap bulan; saat digulir, kamera menembus
  * permukaan lalu turun melewati zona cahaya → senja → batial → abisal → hadal, sampai dasar Palung Mariana di footer. Halaman
- * lain mulai langsung di dalam air; saat pindah halaman kamera berenang ke kedalaman halaman baru (travelTo).
+ * lain mulai langsung di dalam air; saat pindah halaman kamera berenang ke kedalaman halaman baru (travelTo). Kunjungan pertama
+ * ke homepage dibuka dari arah sebaliknya: kamera naik dari dasar palung ke hero sambil menengadah ke cahaya (ascent.ts).
  *
  * Penghuni dekat permukaan (y dunia, 1 = 1 m adegan; yang lebih dalam ada di deep-sea.ts):
  *   permukaan   lumba-lumba pemandu: muncul bernapas, lalu melompat (hero, jalurnya di leap.ts)
@@ -15,11 +16,12 @@
 
 import * as THREE from "three";
 import { OCEAN_FRAGMENT, OCEAN_VERTEX } from "@/components/ocean/ocean-shader";
+import { WAIT_Y, ascent } from "@/components/ocean/ascent";
 import { DOLPHIN, buildCetacean, growCetacean, reflectionMaterial } from "@/components/ocean/cetacean";
 import { DeepSea } from "@/components/ocean/deep-sea";
 import { APEX, REACH, SHOW, heroPath } from "@/components/ocean/leap";
 import { Bubbles, FishSchool, MarineSnow, Splash } from "@/components/ocean/life";
-import { RIM_Y, TRAVEL, diveState, mixDive, smooth, sunAt, underBase, type DiveState } from "@/components/ocean/dive";
+import { AIR_Y, RIM_Y, TRAVEL, diveState, mixDive, riseState, smooth, sunAt, underBase, type DiveState } from "@/components/ocean/dive";
 import { gpuIdle, wait } from "@/components/ocean/gpu";
 import type { WaterUniforms } from "@/components/ocean/seabed";
 import { Swimmer } from "@/components/ocean/swimmer";
@@ -49,6 +51,13 @@ const HERO_PITCH = 0.075;
 const HERO_PITCH_TALL = -0.06;
 const isTall = (w: number, h: number) => w / h < 0.8;
 const heroPitch = (w: number, h: number) => (isTall(w, h) ? HERO_PITCH_TALL : HERO_PITCH);
+
+/**
+ * Adegan pembuka: seberapa tinggi kamera menengadah (radian di atas sudut hero) saat jauh di dalam air, dan saat menembus
+ * permukaan. Yang kedua dipilih supaya bulan yang tadinya terlihat dari dalam air langsung disambung bulan di langit.
+ */
+const LOOK_UP = 0.78;
+const LOOK_OUT = 0.42;
 
 /** Seberapa dalam (NDC) lintasan turun di tengah jalan saat bulan menyeberang jadi matahari */
 const ORB_DIP = 0.22;
@@ -83,6 +92,8 @@ const FAMILY = [
 ];
 /** Laju keluarga itu melintas (m/s) */
 const CROSS = 2.3;
+/** Kedalaman mereka di adegan pembuka (y): di atas kamera yang sedang naik, jadi siluet di depan cahaya */
+const OVERHEAD = -9.5;
 
 /** Panjang paus = sekian kali badan lumba-lumba (±18 m), dan laju melintasnya (m/s) */
 const WHALE_SIZE = 8;
@@ -196,13 +207,15 @@ export class OceanScene {
   private maxScroll = 1;
   /** Tinggi layar (px) */
   private vh = window.innerHeight;
-  private lastCamY = 1.9;
+  private lastCamY = AIR_Y;
   /** Laju turun-naik kamera (m/s, negatif = menyelam) */
   private sink = 0;
   /** Setengah lebar pandangan pada jarak 1 m dari kamera */
   private halfW = 0.5;
   /** Tinggi benda 1 m pada jarak 1 m (piksel kanvas) */
   private px = 1000;
+  /** Kamera sedang menengadah sekian radian di atas sikap biasanya (adegan pembuka) */
+  private tilt = 0;
   /** Digambar sebagai satu momen diam (reduced motion) */
   private still = false;
   private burstAt = -100;
@@ -300,7 +313,13 @@ export class OceanScene {
     for (const usedGpu of steps) {
       await (usedGpu ? gpuIdle(this.context) : wait());
       if (gone()) return;
+      this.progress();
     }
+  }
+
+  /** Satu langkah persiapan selesai: angka di preloader mendekat ke permukaan, makin lama makin sedikit */
+  private progress() {
+    ascent.loaded += (1 - ascent.loaded) * 0.14;
   }
 
   /**
@@ -339,6 +358,7 @@ export class OceanScene {
       renderer.setViewport(0, 0, this.size.w, this.size.h);
       // Kanvas yang sudah tampil langsung digambar utuh lagi di giliran yang sama, jadi tidak ada kedipan
       if (this.live) renderer.render(scene, camera);
+      this.progress();
     }
   }
 
@@ -456,9 +476,10 @@ export class OceanScene {
       return guide.pose(0, t);
     }
 
-    // Pergantian peran hanya saat seluruh badannya di dalam air: lompatan yang sedang berjalan diselesaikan dulu
+    // Pergantian peran hanya saat seluruh badannya di dalam air: lompatan yang sedang berjalan diselesaikan dulu. Di adegan
+    // pembuka ia tetap beraksi di permukaan, terlihat dari bawah sebelum kamera keluar dari air
     const hidden = Math.max(guide.head.y, guide.tail.y) < -0.45;
-    if (!this.escorting && st.hero > 0.42 && (hidden || !guide.placed)) {
+    if (!this.escorting && ascent.y === null && st.hero > 0.42 && (hidden || !guide.placed)) {
       this.escorting = true;
       // Kamera masih di atas air, jadi ia belum terlihat: siap di jalan putarnya (sudah menukik kalau halaman digulir
       // cepat), supaya ada saat kamera masuk air
@@ -535,10 +556,14 @@ export class OceanScene {
    */
   private movePod(dt: number, t: number, day: number) {
     const { camY } = this.state;
-    const visible = camY < -2 && camY > -34;
+    const rising = ascent.y !== null;
+    const visible = camY < -2 && camY > (rising ? WAIT_Y : -34);
     const wide = this.halfW * 18 + 4;
     let c = this.crossing;
-    if (visible && (this.still || t - c.at > (2 * wide) / CROSS + 4 || Math.abs(camY - c.y) > 10)) {
+    if (rising) {
+      // Tepat di depan cahaya bulan/matahari saat kamera lewat di bawah mereka
+      if (c.y !== OVERHEAD) c = this.crossing = { at: t + 0.7 - (wide + 2.2) / CROSS, dir: Math.sign(this.orbDir.x), y: OVERHEAD };
+    } else if (visible && (this.still || t - c.at > (2 * wide) / CROSS + 4 || Math.abs(camY - c.y) > 10)) {
       c = this.crossing = { at: this.still ? t - wide / CROSS : t, dir: this.still ? 1 : -c.dir, y: Math.min(-2.2, camY - 1.1) };
     }
     this.pod.forEach((d, i) => {
@@ -625,7 +650,8 @@ export class OceanScene {
     const goal = diveState(this.smoothScroll, this.vh, this.maxScroll, this.start);
     this.travel = Math.min(1, this.travel + dt / TRAVEL);
     this.now = t;
-    const st = (this.state = this.travel < 1 ? mixDive(this.from, goal, smooth(this.travel)) : goal);
+    const rise = ascent.y;
+    const st = (this.state = rise !== null ? riseState(rise, goal) : this.travel < 1 ? mixDive(this.from, goal, smooth(this.travel)) : goal);
     /** Air paling keruh di tengah perjalanan antar halaman: di situ dasar laut lama diganti yang baru */
     const murk = Math.max(Math.sin(Math.PI * this.travel), 1.5 * Math.exp(-(t - this.arrived) / 0.9) * sstep(-20, -45, st.camY));
     this.day += (this.dayTarget - this.day) * clamp(dt * 2.2);
@@ -645,7 +671,11 @@ export class OceanScene {
       const s = (st.hero - 0.4) / 0.6;
       pitch = -0.05 * s - 0.24 * Math.sin(Math.PI * s);
     } else pitch = -0.05 - 0.27 * sstep(0, 1, st.near);
-    cam.rotation.set(pitch + p.y * 0.012, -p.x * 0.02, 0);
+    if (rise !== null) pitch = heroPitch(this.size.w, this.size.h);
+    // Kepala kamera menyusul pelan: masih menengadah saat keluar dari air, lalu menunduk ke cakrawala
+    const tilt = rise === null ? 0 : rise < 0 ? lerp(LOOK_OUT, LOOK_UP, sstep(0, -11, rise)) : LOOK_OUT * (1 - rise / AIR_Y);
+    this.tilt = dt > 0 ? this.tilt + (tilt - this.tilt) * (1 - Math.exp(-dt * 5)) : tilt;
+    cam.rotation.set(pitch + this.tilt + p.y * 0.012, -p.x * 0.02, 0);
     cam.updateMatrixWorld();
 
     // Gelembung saat menembus permukaan ke bawah
@@ -695,7 +725,7 @@ export class OceanScene {
     this.scene.environmentIntensity = under > 0.5 ? 0.15 + atten : 1;
 
     // Teks section butuh latar lebih gelap setelah hero: eksposur diturunkan (berlaku untuk seluruh adegan)
-    const scrim = sstep(0.35, 1, st.hero);
+    const scrim = rise === null ? sstep(0.35, 1, st.hero) : 0;
     this.renderer.toneMappingExposure = lerp(1.1, 1.25, day) * lerp(1, lerp(0.9, 0.72, day), scrim);
 
     // ---------------- latar

@@ -1,5 +1,5 @@
 import { SmoothScroll } from "@/components/providers/smooth-scroll";
-import { IntroProvider, introScript } from "@/components/providers/intro-provider";
+import { IntroProvider, IntroScript } from "@/components/providers/intro-provider";
 import { seaModeScript } from "@/components/ocean/sea-mode";
 import { SeaBackdrop } from "@/components/ocean/sea-backdrop";
 import { Navbar } from "@/components/navbar";
@@ -20,21 +20,22 @@ import type { Locale } from "@/lib/i18n/config";
  * Dipakai oleh layout (site)/[lang] dan halaman 404. Halaman admin tidak memakai ini.
  * `lang` kosong (halaman 404 root) = bahasa dibaca dari URL di browser.
  * `diveStart` = kedalaman awal laut (y); kosong = mengikuti jenis halaman.
+ * `intro` = saklar "Animasi intro" dari pengaturan admin.
  */
-export function SiteChrome({ children, lang, diveStart }: { children: React.ReactNode; lang?: Locale; diveStart?: number }) {
+export function SiteChrome({ children, lang, diveStart, intro = true }: { children: React.ReactNode; lang?: Locale; diveStart?: number; intro?: boolean }) {
   return (
     <I18nProvider lang={lang}>
     <SiteSettingsProvider>
       {/* data-site: penanda tipografi website publik (lihat globals.css); `contents` = tanpa kotak layout */}
       <div data-site className="contents">
-        {/* Set status intro di <html> sebelum preloader dirender (kunci scroll / lewati preloader) */}
-        <InlineScript html={introScript} />
+        {/* Memutuskan preloader diputar atau tidak sebelum cat pertama (kunci scroll / lewati preloader) */}
+        <IntroScript enabled={intro} />
         {/* Mode laut (malam/siang) dipasang sebelum paint supaya warna laut & preloader tidak berkedip */}
         <InlineScript html={seaModeScript} />
         {/* <html lang> ada di root layout (dipakai bersama admin), jadi disetel ulang sesuai bahasa halaman */}
         {lang && <InlineScript html={`document.documentElement.lang=${JSON.stringify(lang)}`} />}
         <SmoothScroll>
-          <IntroProvider>
+          <IntroProvider enabled={intro}>
             <SeaBackdrop start={diveStart} />
             <Navbar />
             {children}

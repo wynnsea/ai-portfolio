@@ -59,12 +59,14 @@ npm run build    # wajib lolos sebelum dianggap selesai
 ```
 app/
   (site)/[lang]/       halaman publik per bahasa: /, /blog/[slug], /projects/[slug], /activities (galeri), /activities/[slug]
-                       (Inggris tanpa prefix, /id, /ja; lihat bagian 7a)
+                       (Inggris tanpa prefix, /id, /ja; lihat bagian 7a); error.tsx = halaman yang gagal ditampilkan
   admin/(auth|panel)/  panel admin: login, dashboard, proyek, sertifikasi, kegiatan, artikel,
                        agen-blog, pesan, pengaturan, bantuan, shop/template, shop/pesanan
   api/                 contact, explain, job-match, search, sea, tldr, visit,
                        admin/blog-agent, cron/blog-agent
   globals.css          token desain (@theme), font, utilitas (text-outline, kelas laut, dll.)
+  fonts.ts             definisi font, dipakai layout.tsx dan global-error.tsx
+  global-error.tsx     jaring terakhir kalau kerangka situsnya sendiri yang gagal: membawa html, gaya, dan font sendiri
 components/
   *-section.tsx        satu file per section homepage
   motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced, IdleLoops
@@ -72,7 +74,7 @@ components/
   admin/               shell, crud-page (generik), resources (konfigurasi tiap menu), ui
   ocean/               laut 3D semua halaman publik (three.js) dan komponen bertema laut, lihat bagian 5
   detail-parts.tsx     bagian bersama halaman detail: DetailNav, BackArrow, MetaPanel, SectionLabel, NextDive
-  not-found-content.tsx, water-cursor.tsx, preloader.tsx
+  not-found-content.tsx, error-content.tsx, water-cursor.tsx, preloader.tsx
   wave.tsx, wave-dolphin.tsx, dolphin-mascot.tsx   sudah tidak dipakai (sisa tampilan lama)
 lib/
   site.ts              data statis situs + menu navbar
@@ -86,6 +88,7 @@ lib/
 public/images/
   projects/<slug>.webp   cover proyek
   ecosystem/<id>.webp    screenshot produk ekosistem
+  og/<bahasa>.jpg        gambar pratinjau tautan (1200×630)
 public/cursors/        kursor buatan sendiri: SVG 32×32 + WebP 64×64 untuk Safari
 supabase/migrations/   file SQL bernomor tanggal (YYYYMMDDHHMMSS_nama.sql)
 docs/                  dokumen ini + brief lain
@@ -132,7 +135,7 @@ Kunci tanpa awalan `NEXT_PUBLIC_` tidak boleh dipakai di komponen client.
 | `secondary` | #4d7087 | teks pendukung, label |
 | `tertiary` | #eaf4fa | latar section bergantian |
 | `accent` | #a7d8f2 | aksen dan highlight. **Bukan untuk teks di atas putih** |
-| `abyss` | #050d16 | laut malam: preloader mode malam, latar overscroll, teks di atas tombol putih |
+| `abyss` | #050d16 | air tergelap: preloader, latar overscroll, teks di atas tombol putih |
 | `deep` | #0d2a40 | air dalam: gradasi panel dan bingkai kaca |
 | `lagoon` | #1d6a96 | air yang masih terkena cahaya: rona di atas foto, titik status |
 | `lantern` | #ffb067 | cahaya lentera: aksen hangat kecil (dock, tali penyelam, footer) |
@@ -161,7 +164,7 @@ Judul besar selalu `font-light` dengan tracking negatif. Label kecil selalu huru
 
 Identitas visual situs: laut yang tenang + kanji Jepang.
 - Tiap section punya **satu kanji besar outline** di latar (kelas `text-outline font-jp`) yang bergerak pelan lewat `Parallax`. Kanji dipilih sesuai makna section, dan maknanya ditulis di komentar, misalnya `{/* Kanji 作品 ("karya") di latar belakang */}`.
-- Kanji yang sudah dipakai: 作品 karya, 資格 kualifikasi, 活動 kegiatan, 書 menulis, 適合 cocok, 海 laut (Ekosistem). Jangan memakai ulang kanji yang sama untuk section baru.
+- Kanji yang sudah dipakai: 作品 karya, 資格 kualifikasi, 活動 kegiatan, 書 menulis, 適合 cocok, 海 laut (Ekosistem), 迷 tersesat (404), 嵐 badai (error). Jangan memakai ulang kanji yang sama untuk section baru.
 - Proyek dan produk punya field `kanji` sendiri untuk dekorasi kartu.
 - **Semua halaman publik berada di dalam satu laut.** `SeaBackdrop` (dipasang di `SiteChrome`) menggambar laut 3D di belakang
   halaman dan tidak dimuat ulang saat pindah halaman: kamera "berenang" ke kedalaman halaman berikutnya (`travelTo`).
@@ -176,6 +179,7 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   | `/activities*` | −13 | di tengah kawanan ikan |
   | `/blog/*` | −34 | zona senja: gelap dan tenang untuk membaca, paus melintas |
   | 404 | dasar palung | kanji 迷 ("tersesat"), angka 0 = gelembung |
+  | error | mengikuti halaman yang gagal | kanji 嵐 ("badai"), judul beriak, tombol coba lagi |
 
   Zona mengikuti pembagian oseanografi: cahaya (sampai 200 m), senja (1.000 m), batial (4.000 m), abisal (6.000 m), hadal
   (sampai dasar palung). Cahaya matahari habis di 1.000 m (`sunAt()`); lebih dalam dari itu yang terlihat hanya hewan yang
@@ -185,7 +189,8 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   | File di `components/ocean/` | Isi |
   |---|---|
   | `sea-backdrop.tsx`, `ocean-world.tsx` | pemasangan, kanvas, loop render, hemat daya |
-  | `gpu.ts` | menunggu kartu grafis senggang tanpa membekukan halaman (`gpuIdle`), giliran antar kanvas (`seaReady`) |
+  | `gpu.ts` | menunggu kartu grafis senggang tanpa membekukan halaman (`gpuIdle`), kabar laut sudah tampil atau tidak tersedia (`seaReady`) |
+  | `ascent.ts` | adegan pembuka: ketinggian kamera saat naik dari dasar palung, dibaca bersama oleh `preloader.tsx` dan adegan laut |
   | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni dekat permukaan, paus |
   | `deep-sea.ts`, `deep-life.ts` | penghuni laut dalam & kapan mereka tampil; bentuk siphonophore, gurita dumbo, ikan siput, amphipoda |
   | `seabed.ts` | dasar laut: Palung Mariana (homepage & 404) dan dataran untuk halaman lain, lengkap dengan lentera batunya |
@@ -232,11 +237,22 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
     motion = frame diam. Jangan menambah post-processing.
   - Navbar selalu memakai `sea-ink` dengan latar pekat (`bg-white`). Di homepage desktop, setelah melewati hero, bar atas
     diganti **dock bawah** (menu + titik lentera di section aktif + tombol kembali ke atas).
-  - Preloader: lentera chōchin bertuliskan 海 dengan label kertas berisi persen; klik di mana saja untuk melewati. Warna kertas
-    lentera memakai hex langsung di `preloader.tsx` karena tidak dipakai di tempat lain.
+  - **Preloader = naik dari dasar Palung Mariana.** Selama laut 3D disiapkan layarnya gelap: salju laut di sorot lampu selam dan
+    angka kedalaman besar yang berkurang mengikuti kemajuan memuat. Begitu siap, gelapnya memudar dan kamera laut yang asli naik
+    melewati ikan & lumba-lumba, menembus permukaan, lalu menunduk ke cakrawala hero. Angkanya tenggelam tepat di tempat judul muncul.
+    - Hanya untuk yang membuka **homepage** langsung, sekali per sesi. Tidak diputar di halaman lain, saat pindah halaman, pada
+      tautan ke satu section, dengan reduced motion, atau kalau saklarnya dimatikan di admin (`intro-provider.tsx`).
+    - Klik, gulir, Esc, Enter, atau spasi melewatinya. Jangan beri tombol "lewati" yang terlihat, logo, atau teks lain.
+    - Sebelum lautnya siap jangan menaruh gerakan yang harus mulus di sana: menyiapkan shader menahan kartu grafis, jadi animasi
+      apa pun ikut tersendat. Itu sebabnya layarnya gelap dan tenang dulu.
+    - Tanpa WebGL, koneksi lambat, atau lebih dari 6,5 detik: layar gelapnya memudar ke hero, lautnya menyusul. Kalau JavaScript
+      gagal dimuat, preloadernya lepas sendiri setelah 8 detik.
 - Easing standar: `ease-expo` (cubic-bezier 0.16, 1, 0.3, 1). Durasi transisi biasanya 500 ms untuk hover dan 1000 sampai 1200 ms untuk gerakan besar.
 - **Lompat ke section selalu lewat `glideTo()`** (`lib/scroll.ts`): menu, tombol hero, panah ke atas, pencarian, SEA AI. Makin
   jauh makin lama (paling lama 4 detik), berangkat dan berhentinya pelan. Jangan memanggil `lenis.scrollTo` dengan durasi sendiri.
+- **Tautan langsung ke section** (`/id#job-match` dibuka dari luar) mendarat tanpa animasi. `scroll-manager.tsx` mencocokkan ulang
+  posisinya selama halaman masih memanjang, dan isinya ditahan (`<html data-landing>`) sampai posisinya benar supaya hero tidak
+  sempat muncul dulu.
 - Tautan kembali memakai `BackArrow` (panah berekor garis air) di dalam tautan berkelas `group`, tanpa lingkaran atau kotak.
 - **Kursor buatan sendiri**, bukan bawaan sistem: panahnya lumba-lumba dari logo (moncong = titik klik), di atas tautan & tombol
   ia berwarna toska dengan percikan air, isian memakai garis berujung ekor lumba-lumba. Token `--cursor-*` di `@theme`,
@@ -315,7 +331,9 @@ seberang (layar lebar: kiri atas → kanan atas; layar tegak: kebalikannya). Jan
 `ocean-scene.ts`; posisi CSS awalnya di `hero.tsx` harus mengikuti rumus yang sama). Matahari di layar lebar sengaja berada di kiri
 teks "Gulir ke bawah" supaya kilaunya tidak menimpa teks itu; di layar tegak cakrawala dinaikkan (`HERO_PITCH_TALL`). Bulan CSS di dalamnya hanya tampil
 saat adegan 3D tidak tersedia (`<html data-ocean-off>`).
-Animasi masuk menunggu preloader selesai (`useIntro().done`). Homepage tidak memakai foto profil (termasuk section Tentang Saya).
+Animasi masuk menunggu preloader selesai (`useIntro().done`). Kalau teksnya sudah terlihat sejak HTML pertama (dimuat ulang), ia
+dibiarkan di tempatnya: disembunyikan dulu untuk dianimasikan = berkedip. Homepage tidak memakai foto profil (termasuk section
+Tentang Saya).
 
 Jangan menaruh lapisan gelap/scrim selebar section di homepage: tepinya terlihat seperti laut yang terpotong saat digulir.
 Keterbacaan teks hero datang dari air dekat kamera yang digelapkan di `ocean-shader.ts` dan `text-shadow` pada teksnya.
@@ -371,7 +389,11 @@ Aturan:
 - Grid desktop memakai 12 kolom (`lg:grid-cols-12`) dengan span tidak seragam supaya tidak terlihat seperti template.
 - Gambar selalu lewat `next/image`, dengan berkas sumber `.webp` (termasuk foto kegiatan & sertifikat) dan `sizes` yang benar.
   Foto yang dipotong (`object-cover`) butuh `sizes` lebih besar dari lebar kotaknya, kalau tidak hasilnya buram.
-  Pengecualian format: `images/wyn.jpg`, karena pembuat gambar pratinjau tautan (`opengraph-image.tsx`) hanya menerima JPG/PNG.
+  Pengecualian format: `images/og/*.jpg`, karena pratinjau tautan di LinkedIn tidak menerima WebP (`images/wyn.jpg` hanya dipakai
+  sebagai foto bawaan di panel admin).
+- **Kartu pratinjau tautan** (WhatsApp, LinkedIn, X) selalu lewat `shareCard()` di `lib/i18n/seo.ts`. Jangan menulis `openGraph`
+  sendiri di halaman: Next mengganti seluruh objek milik layout, jadi gambar dan judulnya hilang. Gambar situs berupa berkas jadi
+  (paus + judul hero, tanpa foto profil, logo lumba-lumba, atau nama PT). Kalau judul hero di kamus diganti, buat ulang ketiga gambarnya.
 - Tautan keluar: `target="_blank" rel="noopener noreferrer"` dan `aria-label` yang menyebut "tab baru".
 - Elemen dekoratif selalu `aria-hidden` dan `pointer-events-none select-none`.
 
@@ -428,7 +450,8 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
   `textContent`: mengosongkan elemen membuat semua aturan `body:has(...)` diperiksa ulang dan ratusan elemen dihitung lagi.
 - Kerja berat WebGL (membuat konteks, menyiapkan shader) dipecah dan diselingi `gpuIdle()`, dan kanvas kedua menunggu
   `seaReady`. Laut disiapkan dalam dua tahap (`ocean-scene.ts`): `prepare()` untuk yang terlihat dari permukaan, lalu
-  `finish()` untuk paus & laut dalam setelah lautnya tampil. Penghuni baru dibuat di `build()` atau `DeepSea.build()`, supaya ikut
+  `finish()` untuk paus & laut dalam setelah lautnya tampil dan adegan pembuka selesai (`afterAscent()`; kerja berat lain di awal
+  homepage juga harus menunggu itu). Penghuni baru dibuat di `build()` atau `DeepSea.build()`, supaya ikut
   dikompilasi dan digambar sekali oleh `warm()`; tanpa itu halaman tersendat saat ia pertama kali masuk layar.
 - Skrip pihak ketiga dimuat saat dibutuhkan (Turnstile: ketika formulir kontak tinggal dua layar lagi).
 - Gambar lokal (`/images/...`) lewat `next/image` **tanpa** `unoptimized` supaya otomatis dikecilkan sesuai `sizes`.

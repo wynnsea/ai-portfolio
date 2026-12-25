@@ -18,8 +18,8 @@ import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
 import { BlogDetailSkeleton } from "@/components/page-skeleton";
 import { TldrBox } from "@/components/ai/tldr-box";
-import { formatDateFor, getDictionary, hasLocale, localeMeta, localePath, readTimeFor, type Locale } from "@/lib/i18n";
-import { languageAlternates } from "@/lib/i18n/seo";
+import { formatDateFor, getDictionary, hasLocale, localePath, readTimeFor, type Locale } from "@/lib/i18n";
+import { languageAlternates, shareCard } from "@/lib/i18n/seo";
 
 export const instant = false;
 
@@ -29,8 +29,6 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/blog/[slug
   const post = await getCachedPublicPost(slug, lang);
   if (!post) return {};
   const path = `/blog/${encodeURIComponent(post.slug)}`;
-
-  const image = post.cover || "/opengraph-image";
   const title = post.seoTitle || post.title;
   const description = post.metaDescription || post.excerpt;
   return {
@@ -38,21 +36,7 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/blog/[slug
     description,
     keywords: post.keywords,
     alternates: { canonical: localePath(lang, path), languages: languageAlternates(path) },
-    openGraph: {
-      type: "article",
-      locale: localeMeta[lang].og,
-      title,
-      description,
-      url: localePath(lang, path),
-      images: [{ url: image, alt: post.title }],
-      publishedTime: post.date,
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [image],
-    },
+    ...shareCard({ lang, path, title, description, cover: { src: post.cover, alt: post.title }, article: { publishedTime: post.date } }),
   };
 }
 

@@ -11,7 +11,7 @@ import { useLenis } from "lenis/react";
  * sering "ditarik balik" ke posisi lama (mis. buka artikel malah mendarat di footer).
  * Komponen ini mengambil alih semuanya lewat Lenis:
  * - Navigasi biasa ke halaman lain → mulai dari atas.
- * - Navigasi ke "/#section" → langsung ke section itu.
+ * - Navigasi ke "/#section", atau membuka tautan itu dari luar → langsung ke section itu.
  * - Tombol back/forward browser & reload → kembali ke posisi terakhir di halaman itu.
  */
 
@@ -58,6 +58,46 @@ function scrollWhenReady(
   };
   attempt();
   return () => cancelAnimationFrame(frame);
+}
+
+/** Id section yang dituju alamat ini. Hash yang cacat (mis. "#100%") dipakai apa adanya: tidak ketemu, halaman dibuka dari atas */
+function hashId() {
+  const raw = window.location.hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
+/** Isi halaman ditahan (data-landing, lihat intro-provider.tsx) sampai posisinya benar */
+const reveal = () => document.documentElement.removeAttribute("data-landing");
+
+/** Tanda pengunjung mulai menggulir sendiri */
+const TAKEOVER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+
+/**
+ * Tautan langsung ke satu section (mis. /#job-match dibuka dari WhatsApp). Halamannya masih memanjang selama dimuat (section
+ * Proyek disematkan GSAP, gambar & font menyusul), jadi posisinya dicocokkan ulang setiap tingginya berubah, sampai
+ * pengunjung menggulir sendiri atau empat detik berlalu.
+ */
+function landOn(id: string, scroll: (target: HTMLElement) => void) {
+  const place = () => {
+    const el = document.getElementById(id);
+    if (el) scroll(el);
+    // Section homepage datang sekaligus: kalau <main> sudah ada tapi sectionnya tidak, tautannya memang salah
+    else if (document.querySelector("main")) reveal();
+  };
+  const watch = new ResizeObserver(place);
+  const stop = () => {
+    clearTimeout(timer);
+    watch.disconnect();
+    TAKEOVER.forEach((type) => window.removeEventListener(type, stop));
+  };
+  const timer = setTimeout(stop, 4000);
+  watch.observe(document.body);
+  TAKEOVER.forEach((type) => window.addEventListener(type, stop, { passive: true }));
+  return stop;
 }
 
 export function ScrollManager() {
@@ -136,6 +176,7 @@ export function ScrollManager() {
       lenis.resize();
       lenis.scrollTo(target, { immediate: true, force: true, offset: target instanceof HTMLElement ? -24 : 0 });
       frozen.current = false;
+      reveal();
     };
 
     const unfreeze = () => {
@@ -144,12 +185,11 @@ export function ScrollManager() {
     let cancel = () => {};
     if (firstRun.current) {
       firstRun.current = false;
-      // Muat pertama: pulihkan posisi hanya kalau reload, biarkan hash ditangani browser
+      // Muat pertama: dimuat ulang atau kembali dari situs lain = posisi terakhir, tautan ke section = mendarat di section itu
       const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-      if (nav?.type === "reload" && !window.location.hash) {
-        const saved = readPositions()[pathname];
-        if (saved) cancel = scrollWhenReady(() => saved, canReach, to, unfreeze);
-      }
+      const saved = nav?.type === "reload" || nav?.type === "back_forward" ? readPositions()[pathname] : undefined;
+      if (saved) cancel = scrollWhenReady(() => saved, canReach, to, unfreeze);
+      else if (hashId()) cancel = landOn(hashId(), to);
       unfreeze();
     } else {
       // Tunda satu frame: saat tombol back ditekan, Next.js merender halaman di dalam listener
@@ -161,8 +201,8 @@ export function ScrollManager() {
           isPop.current = false;
           const saved = readPositions()[pathname] ?? 0;
           cancel = scrollWhenReady(() => saved, canReach, to, unfreeze);
-        } else if (window.location.hash.length > 1) {
-          const id = decodeURIComponent(window.location.hash.slice(1));
+        } else if (hashId()) {
+          const id = hashId();
           cancel = scrollWhenReady(() => document.getElementById(id), canReach, to, unfreeze);
         } else {
           to(0);

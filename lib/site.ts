@@ -60,15 +60,6 @@ export const site = {
     artist: "Nama Artis", // ganti
     appUrl: "https://music.wynnsea.my.id", // tombol "Buka Synseafy"
   },
-  greetings: [
-    "Halo",
-    "Hello",
-    "こんにちは",
-    "Hola",
-    "Bonjour",
-    "ようこそ",
-    "Selamat Datang",
-  ],
 } as const;
 
 export const about = {

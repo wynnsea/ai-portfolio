@@ -17,8 +17,8 @@ import { RippleTitle } from "@/components/ocean/ripple-title";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
 import { ProjectDetailSkeleton } from "@/components/page-skeleton";
-import { fmt, getDictionary, hasLocale, localeMeta, localePath, type Locale } from "@/lib/i18n";
-import { languageAlternates } from "@/lib/i18n/seo";
+import { fmt, getDictionary, hasLocale, localePath, type Locale } from "@/lib/i18n";
+import { languageAlternates, shareCard } from "@/lib/i18n/seo";
 
 export const instant = false;
 
@@ -29,20 +29,18 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/activities
   if (!activity) return {};
 
   const path = `/activities/${encodeURIComponent(slug)}`;
-  const image = activity.photos?.[0] || "/opengraph-image";
   return {
     title: activity.title,
     description: activity.description,
     alternates: { canonical: localePath(lang, path), languages: languageAlternates(path) },
-    openGraph: {
-      type: "article",
-      locale: localeMeta[lang].og,
+    ...shareCard({
+      lang,
+      path,
       title: `${activity.title} · ${activity.organizer}`,
       description: activity.description,
-      url: localePath(lang, path),
-      images: [{ url: image, alt: activity.title }],
-    },
-    twitter: { card: "summary_large_image", title: activity.title, description: activity.description, images: [image] },
+      cover: { src: activity.photos?.[0], alt: activity.title },
+      article: {},
+    }),
   };
 }
 

@@ -183,9 +183,54 @@ html[data-intro="playing"] {
   overflow: hidden;
 }
 
-/* Kunjungan berikutnya dalam sesi yang sama: sembunyikan preloader sejak paint pertama */
+/* Preloader tidak diputar (lihat intro-provider.tsx): sembunyikan sejak paint pertama */
 html[data-intro="skip"] [data-preloader] {
   display: none;
+}
+/* Selama preloader diputar lautnya sudah terlihat, tapi teks hero belum waktunya: jangan ada pucuk huruf yang mengintip */
+html[data-intro="playing"] #home :is([data-line], [data-fade]) {
+  visibility: hidden;
+}
+
+/* Tautan ke satu section homepage (/#job-match): hero tidak sempat muncul sebelum halamannya melompat ke sana. Dibuka oleh
+   scroll-manager.tsx begitu sampai, paling lama 3 detik */
+html[data-landing] :is(main, footer) {
+  animation: landing 3s step-end;
+}
+@keyframes landing {
+  from {
+    visibility: hidden;
+  }
+}
+
+/* Air di dasar palung yang diterangi lampu selam: layar preloader dan latar global-error.tsx */
+.abyss-water {
+  background:
+    radial-gradient(ellipse 62% 74% at 60% 44%, rgb(29 106 150 / 0.34), rgb(13 42 64 / 0.22) 48%, transparent),
+    var(--color-abyss);
+}
+
+/* Salju laut di layar gelap preloader. Tiga lapis dari satu ubin (--tile). Jatuh pelan lewat `translate`; preloader.tsx menambah
+   geseran & regangannya sendiri lewat `transform` saat kameranya naik. Tidak perlu masuk LOOPS: elemennya dibuang setelah intro */
+.abyss-snow {
+  animation: abyss-snow-in 0.9s ease-out backwards;
+}
+.abyss-snow > span {
+  position: absolute;
+  inset: calc(var(--tile) * -2) 0 0;
+  background: url("/images/marine-snow.webp") 0 0 / var(--tile);
+  animation: abyss-snow-fall 45s linear infinite;
+  will-change: transform, translate, opacity;
+}
+@keyframes abyss-snow-fall {
+  to {
+    translate: 0 var(--tile);
+  }
+}
+@keyframes abyss-snow-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Lenis smooth scroll */
@@ -304,6 +349,10 @@ body:has([data-site]) :is(code, pre, kbd) {
 }
 .ocean-canvas[data-ready="1"] {
   opacity: 1;
+}
+/* Selama preloader yang memudar adalah layar gelap di atasnya */
+html[data-intro="playing"] .ocean-canvas {
+  transition: none;
 }
 .ocean-canvas[data-lost="1"] {
   opacity: 0;

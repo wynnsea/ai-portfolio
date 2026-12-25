@@ -379,6 +379,13 @@ const ja: Dictionary = {
     search: "ページを検索",
     ask: "SEA AIに聞く",
   },
+  /** Halaman yang gagal ditampilkan (error.tsx & global-error.tsx) */
+  error: {
+    label: "エラーが発生しました",
+    headline: "海が\u200b荒れています。", // \u200b = tempat boleh ganti baris
+    body: "このページを表示できませんでした。しばらくしてからもう一度お試しください。",
+    retry: "もう一度試す",
+  },
 };
 
 export default ja;

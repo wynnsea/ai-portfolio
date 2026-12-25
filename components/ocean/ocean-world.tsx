@@ -12,6 +12,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { afterAscent } from "@/components/ocean/ascent";
 import { sunAt } from "@/components/ocean/dive";
 import { gpuIdle, markSeaReady } from "@/components/ocean/gpu";
 import { useSeaMode } from "@/components/ocean/sea-mode";
@@ -56,7 +57,7 @@ export function OceanWorld({
       // Kanvasnya selalu terisi penuh, jadi tidak perlu kanal alfa: browser tidak usah mencampurnya dengan latar
       const context = canvas.getContext("webgl2", { alpha: false, antialias: !mobile, powerPreference: "high-performance" });
       if (!context) {
-        markSeaReady();
+        markSeaReady(false);
         return setOff(true); // fallback CSS tetap terlihat
       }
 
@@ -92,11 +93,10 @@ export function OceanWorld({
       } catch (err) {
         console.error("[ocean]", err);
         discard();
-        markSeaReady();
+        markSeaReady(false);
         return setOff(true);
       }
       if (disposed) return discard();
-      markSeaReady();
       setOff(false);
 
       const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -175,9 +175,11 @@ export function OceanWorld({
       canvas.addEventListener("webglcontextlost", onLost);
       canvas.dataset.ready = "1";
       start();
-      // Paus & laut dalam menyusul selagi pengunjung masih di dekat permukaan
-      scene
-        .finish(() => disposed)
+      markSeaReady(true);
+      // Paus & laut dalam menyusul selagi pengunjung masih di dekat permukaan. Setelah adegan pembuka ditunggu dulu sampai judul
+      // hero tampil dan lumba-lumbanya kembali di bawah air, supaya layar yang tersendat sesaat tidak terlihat
+      afterAscent(1800)
+        .then(() => scene.finish(() => disposed))
         .then(onChange, (err) => console.error("[ocean]", err))
         .finally(() => (complete = true));
 

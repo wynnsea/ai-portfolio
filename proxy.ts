@@ -19,7 +19,7 @@ import { defaultLocale, hasLocale } from "@/lib/i18n/config";
  */
 
 /** Path di root app/ yang bukan halaman berbahasa (jangan ditulis ulang ke /id) */
-const NON_LOCALIZED = ["/admin", "/opengraph-image", "/_admin-tidak-tersedia"];
+const NON_LOCALIZED = ["/admin", "/_admin-tidak-tersedia"];
 
 const isAdminHost = (host: string) => host.startsWith("admin.");
 

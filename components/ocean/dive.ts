@@ -23,6 +23,8 @@ export const SURFACE_AT = 0.69;
 /** Lama kamera berenang ke halaman baru (detik) */
 export const TRAVEL = 1.7;
 
+/** Ketinggian kamera di hero homepage, di atas air */
+export const AIR_Y = 1.9;
 /** Ketinggian kamera saat baru masuk air */
 const TOP_Y = -3;
 /** Halaman selain homepage: turun sekian satuan per satu tinggi layar scroll, paling jauh SPAN di bawah titik mulainya */
@@ -61,7 +63,12 @@ export function diveStart(path: string): number | null {
 
 /** Kedalaman 0..1 dari ketinggian kamera */
 export const depthAt = (camY: number) => clamp((TOP_Y - camY) / (TOP_Y - BOTTOM_Y));
-/** Ketinggian (y) pada kedalaman sekian meter; kebalikan dari rumus meter di `under()` */
+/**
+ * Kedalaman (meter) pada ketinggian y. Tidak linear: zona dangkal terasa lebih lama (section awal), lalu turun cepat ke zona
+ * dalam
+ */
+export const metersAt = (y: number) => (y > TOP_Y ? Math.max(0, -y) * 4 : 12 + (MAX_METERS - 12) * depthAt(y) ** 2);
+/** Kebalikan dari `metersAt` di bawah 12 m */
 export const heightAt = (meters: number) => TOP_Y - (TOP_Y - BOTTOM_Y) * Math.sqrt(Math.max(0, meters - 12) / (MAX_METERS - 12));
 
 /** Ketinggian kamera di awal & akhir bagian bawah air sebuah halaman */
@@ -79,22 +86,20 @@ export function diveState(scrollY: number, vh: number, maxScroll: number, start:
     const air = { depth: 0, run: 0, near: 0, floor };
     if (scrollY <= heroEnd) {
       const k = clamp(scrollY / heroEnd);
-      return { ...air, camY: 1.9 - k * 1.0, hero: k * 0.4, meters: 0 };
+      return { ...air, camY: AIR_Y - k, hero: k * 0.4, meters: 0 };
     }
     const k = smooth(clamp((scrollY - heroEnd) / (vh - heroEnd)));
     const camY = 0.9 - k * 3.9;
-    return { ...air, camY, hero: 0.4 + k * 0.6, meters: Math.max(0, -camY) * 4 };
+    return { ...air, camY, hero: 0.4 + k * 0.6, meters: metersAt(camY) };
   }
   const from = home ? vh : 0;
   const run = clamp((scrollY - from) / Math.max(1, maxScroll - from));
   const camY = top + (end - top) * run;
-  const depth = depthAt(camY);
   return {
     camY,
     hero: 1,
-    depth,
-    // Meter tidak linear: zona dangkal terasa lebih lama (section awal), lalu turun cepat ke zona dalam
-    meters: 12 + (MAX_METERS - 12) * depth ** 2,
+    depth: depthAt(camY),
+    meters: metersAt(camY),
     // Halaman yang tidak bisa digulir (404) sudah berada di dasarnya
     run: top - end > 0.5 ? run : 1,
     near: clamp(1 - (camY - end) / NEAR),
@@ -106,6 +111,13 @@ export function diveState(scrollY: number, vh: number, maxScroll: number, start:
 export function mixDive(a: DiveState, b: DiveState, t: number): DiveState {
   const m = (k: keyof DiveState) => a[k] + (b[k] - a[k]) * t;
   return { camY: m("camY"), hero: m("hero"), depth: m("depth"), meters: m("meters"), run: m("run"), near: m("near"), floor: m("floor") };
+}
+
+/** Keadaan kamera di adegan pembuka (ascent.ts), naik di ketinggian y. Di atas air ia menyatu dengan keadaan halaman (`goal`) */
+export function riseState(y: number, goal: DiveState): DiveState {
+  const out = smooth(clamp((y - TOP_Y) / (AIR_Y - TOP_Y)));
+  const under = { camY: y, hero: 1, depth: depthAt(y), meters: metersAt(y), run: 0, near: 0, floor: SEABED_Y };
+  return { ...mixDive(under, goal, out), camY: y + (goal.camY - AIR_Y) * out };
 }
 
 /** Zona laut & batas atasnya (meter), dari yang terdalam. Batasnya mengikuti pembagian oseanografi yang umum dipakai */

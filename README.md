@@ -6,7 +6,7 @@ Website portofolio personal Wayan, Junior AI Engineer. Dibangun dengan Next.js 1
 
 - **Hero section**: foto di kiri, "Hello" dan deskripsi di kanan, rail vertikal, statistik, responsif.
 - **Palet warna**: `#222222` primary, `#7B7B7B` secondary, `#F8F8F8` tertiary, `#FFFFFF` white.
-- **Animasi**: preloader dengan ucapan selamat datang, parallax berlapis, reveal per section, smooth scroll.
+- **Animasi**: preloader yang naik dari dasar laut ke permukaan, parallax berlapis, reveal per section, smooth scroll.
 
 ## Tahap 2 (selesai)
 
@@ -137,7 +137,8 @@ npm install motion lenis
 
 ```
 app/
-  layout.tsx                 Font, metadata, provider
+  layout.tsx                 Metadata
+  fonts.ts                   Font
   (site)/                    Website publik (navbar, tombol SEA AI)
     page.tsx                 Susunan section halaman utama
     projects/[slug]/         Detail proyek
@@ -148,7 +149,7 @@ app/
   api/
     sea, job-match, explain, tldr, search   Fitur AI
     contact                  Form kontak → tabel messages
-  sitemap.ts, robots.ts, opengraph-image.tsx   SEO
+  sitemap.ts, robots.ts   SEO (gambar pratinjau tautan ada di public/images/og)
 components/
   providers/                 Lenis, intro, pengaturan situs
   motion/                    Parallax & reveal
@@ -181,7 +182,7 @@ supabase/
 
 ## Memakai font Aeonik (opsional)
 
-Aeonik adalah font berbayar, jadi project ini memakai **Inter Tight** sebagai alternatif gratis. Jika punya lisensi Aeonik, taruh file-nya di `app/fonts/` lalu di `app/layout.tsx`:
+Aeonik adalah font berbayar, jadi project ini memakai **Inter Tight** sebagai alternatif gratis. Jika punya lisensi Aeonik, taruh file-nya di `app/fonts/` lalu di `app/fonts.ts`:
 
 ```tsx
 import localFont from "next/font/local";

@@ -16,6 +16,7 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from "react";
 import type { JellyView } from "@/components/ocean/jelly-view";
 import { SURFACE_AT } from "@/components/ocean/dive";
+import { afterAscent } from "@/components/ocean/ascent";
 import { gpuIdle, seaReady, wait } from "@/components/ocean/gpu";
 import { Roamer, Scout, clutterAt, controlAt, type Bounds } from "@/components/ocean/roam";
 import { SeaJelly } from "@/components/ocean/sea-jelly";
@@ -285,6 +286,7 @@ export function FreeJelly({
       loading = true;
       try {
         await Promise.race([seaReady, wait(8000)]);
+        await afterAscent(900);
         const context = canvas.getContext("webgl2", { alpha: true, antialias: true, powerPreference: "high-performance" });
         if (!context) throw new Error("WebGL2 tidak tersedia");
         const [{ JellyView }] = await Promise.all([import("@/components/ocean/jelly-view"), gpuIdle(context)]);

@@ -1,154 +1,224 @@
 "use client";
 
 /*
- * Preloader: satu lentera kertas (chōchin bertuliskan 海) menyala di atas laut malam.
- * Persentase ada di label kertas yang tergantung di bawah lentera, ucapan multibahasa berganti di atasnya,
- * dan pantulan lentera bergoyang di air. Klik di mana saja (atau tombol "lewati") langsung menutup intro.
- * Saat selesai: lentera naik ke langit, tirai memudar memperlihatkan laut WebGL di belakangnya.
+ * Preloader homepage: naik dari dasar Palung Mariana ke permukaan.
+ * - Selama laut 3D disiapkan layarnya gelap: salju laut melayang di sorot lampu selam, dan angka kedalamannya berkurang mengikuti
+ *   kemajuan memuat
+ * - Begitu lautnya siap, gelapnya memudar dan kamera laut yang asli (ascent.ts) naik ke cahaya, menembus permukaan, lalu tiba di
+ *   hero. Angkanya tenggelam di tempat judul hero kemudian muncul
+ * - Klik, gulir, atau tombol lanjut (Esc, Enter, spasi, panah bawah) = langsung ke hero
+ * - Tanpa laut 3D (WebGL tidak ada, atau belum siap saat pengunjung sudah tidak menunggu) layar gelapnya memudar ke hero
+ * Siapa yang melihatnya & kapan: intro-provider.tsx.
  */
 
-import { useEffect, useState } from "react";
-import { animate, motion, useMotionValue, useTransform } from "motion/react";
-import { site } from "@/lib/site";
-import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { Climb, ascent } from "@/components/ocean/ascent";
+import { AIR_Y, MAX_METERS, metersAt, zoneFor } from "@/components/ocean/dive";
+import { seaReady } from "@/components/ocean/gpu";
 
-const FIRST_MS = 650;
-const STEP_MS = 200;
-const LAST_MS = 1000;
+/** Paling lama menunggu laut 3D, dihitung sejak halamannya dibuka (detik) */
+const PATIENCE = 6.5;
+/** Halaman yang baru hidup setelah sekian detik berarti koneksinya lambat: laut 3D-nya masih lama, jadi tidak usah ditunggu */
+const SLOW_START = 3;
+/** Ketinggian (y) saat angkanya mulai tenggelam, dan saat hero mulai masuk */
+const SINK_Y = -4.5;
+const ARRIVE_Y = -2.2;
+/** Kotak angkanya selalu lima, jadi tidak ada yang bergeser saat angkanya mengecil */
+const CELLS = 5;
 
-const greetings = site.greetings;
-const TOTAL_MS = FIRST_MS + STEP_MS * (greetings.length - 2) + LAST_MS;
-const ease = [0.76, 0, 0.24, 1] as const;
+/**
+ * Salju laut, dari yang jauh ke yang dekat: ukuran ubin (px), laju ikut kamera (px per satuan y), lama jatuh sendiri sejauh satu
+ * ubin (detik). Jatuhnya sendiri lewat CSS, jadi layarnya sudah hidup sebelum JavaScript siap
+ */
+const SNOW = [
+  { tile: 340, drift: 6, fall: 48, opacity: 0.75 },
+  { tile: 540, drift: 13, fall: 41, opacity: 0.85 },
+  { tile: 1180, drift: 30, fall: 45, opacity: 0.8 },
+];
 
-/** Lentera kertas: rangka bambu tipis, kertas washi bercahaya, tutup atas & bawah gelap */
-function Lantern() {
-  return (
-    <svg viewBox="0 0 120 170" aria-hidden className="h-full w-full overflow-visible">
-      <defs>
-        <radialGradient id="pl-paper" cx="50%" cy="48%" r="60%">
-          <stop offset="0%" stopColor="#fff4dc" />
-          <stop offset="45%" stopColor="#ffd08a" />
-          <stop offset="100%" stopColor="#e07a2c" />
-        </radialGradient>
-      </defs>
-      {/* tali gantung */}
-      <path d="M60 -400 V14" stroke="#c9b99a" strokeOpacity="0.45" strokeWidth="1" />
-      {/* tutup atas */}
-      <rect x="38" y="12" width="44" height="12" rx="3" fill="#2a1d14" />
-      {/* badan kertas */}
-      <path d="M40 24 C10 40 6 120 40 146 L80 146 C114 120 110 40 80 24 Z" fill="url(#pl-paper)" />
-      {/* rusuk bambu */}
-      {[38, 52, 66, 80, 94, 108, 122, 136].map((y) => {
-        const w = 50 - Math.abs(y - 85) * 0.42;
-        return <path key={y} d={`M${60 - w} ${y} Q60 ${y + 3} ${60 + w} ${y}`} stroke="#b45a1e" strokeOpacity="0.35" strokeWidth="1" fill="none" />;
-      })}
-      {/* aksara 海 */}
-      <text x="60" y="98" textAnchor="middle" fontSize="40" fill="#8a2f12" fillOpacity="0.85" style={{ fontFamily: "var(--font-jp)" }}>
-        海
-      </text>
-      {/* tutup bawah + jumbai */}
-      <rect x="40" y="146" width="40" height="10" rx="3" fill="#2a1d14" />
-      <path d="M60 156 V170" stroke="#c94a2a" strokeWidth="2" />
-    </svg>
+const SKIP_KEYS = ["Escape", "Enter", " ", "ArrowDown", "PageDown"];
+
+const digitsOf = (meters: number) => String(meters).padStart(CELLS, "0");
+
+export function Preloader({ onArrive, onOver }: { onArrive: () => void; onOver: () => void }) {
+  const { t, lang } = useI18n();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const snowRef = useRef<HTMLDivElement>(null);
+  const zoneRef = useRef<HTMLParagraphElement>(null);
+  const numberRef = useRef<HTMLParagraphElement>(null);
+  const skipRef = useRef(() => {});
+  const zones = t.dive.zones;
+  const separator = (1000).toLocaleString(lang)[1];
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const flakes = [...(snowRef.current?.children ?? [])] as HTMLElement[];
+    const cells = [...(numberRef.current?.querySelectorAll<HTMLElement>("[data-cell]") ?? [])];
+    if (!root) return;
+    const climb = new Climb();
+    ascent.y = climb.y;
+    /** Laut 3D: null = belum tahu, true = tampil, false = tidak bisa dipakai */
+    let live: boolean | null = null;
+    seaReady.then((ok) => (live = ok));
+
+    let raf = 0;
+    let timer = 0;
+    const born = performance.now();
+    let last = born;
+    // Tab yang dibuka di belakang tidak ikut menghitung: bingkai baru berjalan saat layarnya dilihat
+    let waited = born / 1000;
+    let hurry = born > SLOW_START * 1000 ? 2 : 1;
+    let arrived = false;
+    let faded = false;
+    let shown = digitsOf(MAX_METERS);
+    let zone = "";
+    const fallen = SNOW.map(() => 0);
+
+    /** Hero masuk. Mulai sekarang klik tembus ke tombol-tombolnya, meski kameranya masih naik */
+    const arrive = () => {
+      if (arrived) return;
+      arrived = true;
+      root.dataset.open = "";
+      onArrive();
+    };
+
+    /** Tidak menunggu laut 3D: angkanya tenggelam dulu, baru gelapnya memudar, jadi tidak menumpuk dengan teks hero */
+    const fade = () => {
+      faded = true;
+      ascent.y = null;
+      root.dataset.stage = "fade";
+      timer = window.setTimeout(() => {
+        arrive();
+        timer = window.setTimeout(onOver, 650);
+      }, 220);
+    };
+
+    const draw = (y: number, speed: number, dt: number) => {
+      const meters = Math.round(metersAt(y));
+      const digits = digitsOf(meters);
+      const lead = CELLS - String(meters).length;
+      cells.forEach((cell, i) => {
+        if (digits[i] !== shown[i]) cell.firstChild!.nodeValue = digits[i];
+        cell.toggleAttribute("data-lead", i < lead);
+      });
+      shown = digits;
+      const next = zones[zoneFor(meters)];
+      if (next !== zone) zoneRef.current!.firstChild!.nodeValue = zone = next;
+      if (root.dataset.stage === "light" || root.dataset.stage === "sunk") return;
+      // Makin laju, serpihannya memanjang jadi goresan yang lebih redup, seperti gambar yang kabur karena gerak
+      const stretch = 1 + speed * 0.05;
+      flakes.forEach((el, i) => {
+        const { tile, drift, opacity } = SNOW[i];
+        fallen[i] = (fallen[i] + (drift * speed * dt) / stretch) % tile;
+        el.style.transform = `scaleY(${stretch.toFixed(3)}) translate3d(0, ${fallen[i].toFixed(1)}px, 0)`;
+        el.style.opacity = (opacity / Math.sqrt(stretch)).toFixed(2);
+      });
+    };
+
+    const frame = (now: number) => {
+      const gap = Math.max(0, now - last) / 1000;
+      last = now;
+      waited += Math.min(gap, 1);
+      const impatient = hurry > 1;
+      if (!faded && !live && (live === false || impatient || waited > PATIENCE)) fade();
+
+      const dt = Math.min(gap, 0.05);
+      const from = climb.y;
+      const y = climb.step(dt, live === true || faded, hurry);
+      draw(y, dt > 0 ? (y - from) / dt : 0, dt);
+      if (!faded) {
+        ascent.y = y;
+        if (live && (impatient || y > SINK_Y)) root.dataset.stage = "sunk";
+        else if (live && y > -60) root.dataset.stage = "light";
+        if (live && (impatient || y > ARRIVE_Y)) arrive();
+        if (y > AIR_Y - 0.004) {
+          ascent.y = null;
+          return onOver();
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+
+    const skip = (skipRef.current = () => (hurry = 2.4));
+    const onKey = (e: KeyboardEvent) => SKIP_KEYS.includes(e.key) && skip();
+    // Gulir yang tersisa dari halaman sebelumnya tidak dihitung
+    const onScroll = () => performance.now() - born > 600 && skip();
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("wheel", onScroll, { passive: true });
+    window.addEventListener("touchmove", onScroll, { passive: true });
+    return () => {
+      ascent.y = null;
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", onScroll);
+      window.removeEventListener("touchmove", onScroll);
+    };
+  }, [onArrive, onOver, zones]);
+
+  const [first, second, ...rest] = digitsOf(MAX_METERS);
+  const digit = (d: string, i: number) => (
+    <span key={i} data-cell className="inline-block w-[0.46em] text-center transition-opacity duration-300 data-[lead]:opacity-15">
+      {d}
+    </span>
   );
-}
-
-export function Preloader({ onComplete }: { onComplete: () => void }) {
-  const { t } = useI18n();
-  const settings = useSiteSettings();
-  const [index, setIndex] = useState(0);
-  const progress = useMotionValue(0);
-  const counter = useTransform(progress, (v) => `${Math.round(v)}%`);
-  const isLast = index === greetings.length - 1;
-
-  // Ganti ucapan satu per satu, lalu beri tahu provider bahwa intro selesai
-  useEffect(() => {
-    if (isLast) {
-      const id = setTimeout(onComplete, LAST_MS);
-      return () => clearTimeout(id);
-    }
-    const id = setTimeout(() => setIndex((i) => i + 1), index === 0 ? FIRST_MS : STEP_MS);
-    return () => clearTimeout(id);
-  }, [index, isLast, onComplete]);
-
-  useEffect(() => {
-    const controls = animate(progress, 100, { duration: (TOTAL_MS - 250) / 1000, ease: [0.65, 0, 0.35, 1] });
-    return () => controls.stop();
-  }, [progress]);
 
   return (
-    <motion.div
+    <div
+      ref={rootRef}
       data-preloader
+      data-stage="dark"
       role="status"
       aria-label={t.common.loading}
-      onClick={onComplete}
-      variants={{ exit: { opacity: 0, transition: { duration: 0.9, ease, delay: 0.55 } } }}
-      exit="exit"
-      className="fixed inset-0 z-[100] cursor-link overflow-hidden bg-deep text-white night:bg-abyss"
+      onClick={() => skipRef.current()}
+      className="group/naik fixed inset-0 z-[100] cursor-link overflow-hidden text-white transition-opacity delay-200 duration-[600ms] data-[open]:pointer-events-none data-[stage=fade]:opacity-0"
     >
-      {/* Langit: gradasi + bintang tipis (CSS, tanpa gambar) */}
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(1px_1px_at_12%_18%,#fff9,transparent),radial-gradient(1px_1px_at_32%_9%,#fff7,transparent),radial-gradient(1px_1px_at_58%_22%,#fff8,transparent),radial-gradient(1px_1px_at_77%_12%,#fff6,transparent),radial-gradient(1px_1px_at_88%_30%,#fff8,transparent),radial-gradient(1px_1px_at_22%_34%,#fff5,transparent),radial-gradient(1.5px_1.5px_at_66%_6%,#fffa,transparent),linear-gradient(to_bottom,transparent_55%,rgb(255_176_103/0.08)_66%,transparent_67%)]"
-      />
-      {/* Laut: bidang gelap dengan kilau horizontal tipis */}
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-[34%] bg-[linear-gradient(to_bottom,rgb(5_13_22/0.2),rgb(2_6_12/0.9)),repeating-linear-gradient(to_bottom,transparent_0_9px,rgb(255_255_255/0.025)_9px_10px)]"
-      />
+      {/* Tanpa JavaScript tidak ada yang bisa membukanya */}
+      <noscript>
+        <style>{"[data-preloader]{display:none}"}</style>
+      </noscript>
 
-      {/* Atas: merek & tombol lewati */}
-      <div className="absolute inset-x-0 top-0 flex items-center justify-between px-6 py-6 font-sans text-xs uppercase tracking-[0.2em] text-white/55 md:px-10 md:py-8">
-        <span className="font-semibold tracking-[0.3em] text-white">{settings.brand}</span>
-        <button
-          type="button"
-          onClick={onComplete}
-          className="rounded-full px-4 py-2 normal-case tracking-normal text-white/80 ring-1 ring-white/20 transition-colors hover:bg-white/10 hover:text-white"
-        >
-          {t.common.skip}
-        </button>
+      {/* Gelapnya palung: air di sorot lampu selam, salju laut, lalu tepi sorotnya yang meredup */}
+      <div
+        aria-hidden
+        className="abyss-water absolute inset-0 transition-opacity duration-500 ease-in-out group-data-[stage=light]/naik:opacity-0 group-data-[stage=sunk]/naik:opacity-0"
+      >
+        <div ref={snowRef} className="abyss-snow absolute inset-0">
+          {SNOW.map(({ tile, fall, opacity }) => (
+            <span key={tile} style={{ "--tile": `${tile}px`, animationDuration: `${fall}s`, opacity } as CSSProperties} />
+          ))}
+        </div>
+        <span className="absolute inset-0 bg-[radial-gradient(ellipse_78%_88%_at_60%_44%,transparent_22%,rgb(5_13_22/0.86))]" />
       </div>
 
-      {/* Lentera + ucapan + label persentase */}
-      <motion.div
-        variants={{ exit: { y: "-75vh", transition: { duration: 1.4, ease } } }}
-        className="absolute left-1/2 top-[18%] flex -translate-x-1/2 flex-col items-center"
-      >
-        <motion.p
-          key={index}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: index === 0 ? 0.6 : 0.15 }}
-          className={`mb-8 whitespace-nowrap font-display tracking-tight ${isLast ? "text-4xl md:text-6xl" : "text-3xl md:text-5xl"}`}
-        >
-          {greetings[index]}
-        </motion.p>
-
-        <motion.div
-          animate={{ rotate: [-3, 3, -3] }}
-          transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-          className="relative h-40 w-28 origin-top drop-shadow-[0_0_40px_rgba(255,176,103,0.55)] md:h-48 md:w-34"
-        >
-          {/* cahaya lentera */}
-          <span aria-hidden className="absolute left-1/2 top-1/2 size-[260%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(255_176_103/0.28),transparent)]" />
-          <Lantern />
-          {/* label kertas berisi persentase, tergantung di bawah lentera */}
-          <span className="absolute left-1/2 top-full mt-5 -translate-x-1/2 -rotate-3 bg-[#f4ead4] px-4 py-1.5 font-display text-2xl tabular-nums text-[#3b2a1c] shadow-[0_10px_24px_-10px_rgba(0,0,0,0.6)] [clip-path:polygon(0_0,100%_0,100%_86%,94%_100%,86%_88%,74%_100%,62%_90%,50%_100%,38%_88%,26%_100%,14%_90%,6%_100%,0_88%)] md:text-3xl">
-            <span aria-hidden className="absolute -top-5 left-1/2 h-5 w-px bg-[#c9b99a]/60" />
-            <motion.span>{counter}</motion.span>
-          </span>
-        </motion.div>
-      </motion.div>
-
-      {/* Pantulan lentera di air: bayangan cahaya memanjang yang bergetar */}
-      <motion.span
+      {/* Kedalaman, di tempat judul hero nanti muncul */}
+      <div
         aria-hidden
-        animate={{ scaleX: [1, 1.25, 0.9, 1], opacity: [0.55, 0.8, 0.5, 0.55] }}
-        transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-        variants={{ exit: { opacity: 0, transition: { duration: 0.6 } } }}
-        className="absolute bottom-[8%] left-1/2 h-[22%] w-10 -translate-x-1/2 bg-[repeating-linear-gradient(to_bottom,rgb(255_176_103/0.55)_0_3px,transparent_3px_9px)] blur-[3px] [mask-image:linear-gradient(to_bottom,#000,transparent)]"
-      />
-    </motion.div>
+        className="absolute inset-x-0 bottom-0 transition-[translate,opacity] duration-500 ease-in will-change-transform [text-shadow:0_2px_30px_rgb(3_14_26/0.55)] group-data-[stage=fade]/naik:translate-y-[18%] group-data-[stage=fade]/naik:opacity-0 group-data-[stage=fade]/naik:duration-300 group-data-[stage=sunk]/naik:translate-y-[26%] group-data-[stage=sunk]/naik:opacity-0"
+      >
+        <div className="mx-auto max-w-7xl px-6 pb-12 md:pb-16 lg:pl-24">
+          <p ref={zoneRef} className="mb-5 font-sans text-xs uppercase tracking-[0.3em] text-white/85 md:mb-7">
+            {zones.trench}
+          </p>
+          <p ref={numberRef} className="-ml-[0.03em] flex items-baseline whitespace-nowrap font-display text-[length:min(31vw,17rem,52svh)] leading-[0.74]">
+            {digit(first, 0)}
+            {digit(second, 1)}
+            <span className="inline-block w-[0.2em] text-center">{separator}</span>
+            {rest.map((d, i) => digit(d, i + 2))}
+            <span className="ml-[0.4em] text-[0.24em] text-white/75">m</span>
+          </p>
+        </div>
+      </div>
+
+      {/* Melewatinya cukup dengan klik di mana saja; tombol ini untuk papan ketik & pembaca layar */}
+      <button
+        type="button"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:right-6 focus-visible:top-6 focus-visible:rounded-full focus-visible:px-4 focus-visible:py-2 focus-visible:font-sans focus-visible:text-sm focus-visible:ring-1 focus-visible:ring-white/40"
+      >
+        {t.common.skip}
+      </button>
+    </div>
   );
 }

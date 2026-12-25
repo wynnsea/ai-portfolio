@@ -25,7 +25,7 @@ export async function gpuIdle(gl: WebGL2RenderingContext) {
   }
 }
 
-let settle = () => {};
-/** Selesai saat laut 3D siap tampil, atau tidak bisa dipakai di perangkat ini. Kanvas WebGL lain menunggu gilirannya di sini */
-export const seaReady = new Promise<void>((resolve) => (settle = resolve));
-export const markSeaReady = () => settle();
+let settle!: (live: boolean) => void;
+/** Selesai saat laut 3D siap tampil (true), atau tidak bisa dipakai di perangkat ini (false). Kanvas WebGL lain menunggu di sini */
+export const seaReady = new Promise<boolean>((resolve) => (settle = resolve));
+export const markSeaReady = (live: boolean) => settle(live);

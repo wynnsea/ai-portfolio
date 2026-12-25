@@ -380,6 +380,13 @@ const en: Dictionary = {
     search: "Search pages",
     ask: "Ask SEA AI",
   },
+  /** Halaman yang gagal ditampilkan (error.tsx & global-error.tsx) */
+  error: {
+    label: "Something went wrong",
+    headline: "Rough seas right now.",
+    body: "This page failed to load. Please try again in a moment.",
+    retry: "Try again",
+  },
 };
 
 export default en;

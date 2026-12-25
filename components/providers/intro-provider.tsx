@@ -1,54 +1,84 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
-import { AnimatePresence } from "motion/react";
+import { usePathname } from "next/navigation";
 import { useLenis } from "lenis/react";
+import { InlineScript } from "@/components/inline-script";
 import { Preloader } from "@/components/preloader";
-import { useSiteSettings } from "@/components/providers/site-settings-provider";
+import { isHomePath, locales } from "@/lib/i18n/config";
 
-export const INTRO_STORAGE_KEY = "intro-seen";
+/*
+ * Adegan pembuka (preloader.tsx) hanya untuk yang mendarat di homepage, sekali per sesi. Tidak diputar di halaman lain, saat
+ * tautannya menuju satu section (/#job-match), atau saat pengunjung meminta gerak dikurangi.
+ */
 
-// Script ini berjalan di <head> sebelum paint pertama, jadi preloader tidak "berkedip"
-// pada kunjungan kedua dalam sesi yang sama.
-export const introScript = `(function(){try{var s=sessionStorage.getItem("${INTRO_STORAGE_KEY}")==="1";document.documentElement.setAttribute("data-intro",s?"skip":"playing")}catch(e){}})()`;
+const SEEN_KEY = "intro-seen";
 
-const IntroContext = createContext({ done: false });
+/*
+ * Diputuskan sebelum cat pertama, jadi tidak ada yang berkedip:
+ * - data-intro="playing" = adegan pembuka diputar. Kalau skrip halamannya belum juga jalan setelah 8 detik (koneksi lambat atau
+ *   gagal dimuat), preloadernya dilepas supaya isi halaman tetap bisa dibaca
+ * - data-landing = tautan ke satu section; isi halaman baru terlihat setelah sampai di sana (scroll-manager.tsx)
+ */
+const introScript = (enabled: boolean) =>
+  `(function(){var h=document.documentElement,a="data-intro",m="skip";try{if(/^\\/(?:${locales.join("|")})?\\/?$/.test(location.pathname)){if(location.hash.length>1)h.setAttribute("data-landing","");else if(${enabled}&&sessionStorage.getItem("${SEEN_KEY}")!=="1"&&!matchMedia("(prefers-reduced-motion: reduce)").matches)m="playing"}}catch(e){}h.setAttribute(a,m);if(m==="playing")setTimeout(function(){if(!window.__introLive&&h.getAttribute(a)===m)h.setAttribute(a,"skip")},8000)})()`;
 
-export const useIntro = () => useContext(IntroContext);
+/** Dipasang paling atas di SiteChrome */
+export function IntroScript({ enabled }: { enabled: boolean }) {
+  return <InlineScript html={introScript(enabled)} />;
+}
 
-const noopSubscribe = () => () => {};
-
-function readSeen() {
-  try {
-    return sessionStorage.getItem(INTRO_STORAGE_KEY) === "1";
-  } catch {
-    return false;
+declare global {
+  interface Window {
+    /** Preloader sudah diambil alih React */
+    __introLive?: boolean;
   }
 }
 
-export function IntroProvider({ children }: { children: React.ReactNode }) {
-  // Server selalu merender preloader; client membaca sessionStorage tanpa hydration error.
-  const seen = useSyncExternalStore(noopSubscribe, readSeen, () => false);
-  const [finished, setFinished] = useState(false);
-  const settings = useSiteSettings();
-  const done = seen || finished || !settings.features.preloader;
+/** Keputusan introScript, dibaca sekali: atributnya sendiri berubah selama adegannya berjalan */
+let plays: boolean | null = null;
+const readPlays = () => (plays ??= document.documentElement.dataset.intro === "playing");
+const noopSubscribe = () => () => {};
+
+const IntroContext = createContext({ done: false });
+
+/** `done` = hero boleh masuk (adegan pembuka tidak diputar, atau kameranya sudah sampai di permukaan) */
+export const useIntro = () => useContext(IntroContext);
+
+export function IntroProvider({
+  enabled,
+  children,
+}: {
+  /** Saklar "Animasi intro" di pengaturan admin */
+  enabled: boolean;
+  children: React.ReactNode;
+}) {
+  const home = isHomePath(usePathname() ?? "/");
+  // Pindah halaman ke homepage tidak memutarnya: di sana kamera lautnya sendiri yang berenang naik
+  const [landed] = useState(home);
+  const chosen = useSyncExternalStore(noopSubscribe, readPlays, () => true);
+  const [stage, setStage] = useState<"playing" | "arrived" | "over">("playing");
+  const on = enabled && landed && chosen;
+  const done = !on || stage !== "playing";
   const lenis = useLenis();
 
-  const finish = useCallback(() => setFinished(true), []);
-
-  // Tandai "sudah dilihat" SETELAH animasi keluar selesai. Kalau ditandai lebih awal,
-  // `seen` langsung jadi true dan preloader dilepas sebelum tirainya sempat terangkat.
-  const markSeen = useCallback(() => {
+  const arrive = useCallback(() => setStage("arrived"), []);
+  // Ditandai setelah selesai: kalau halaman dimuat ulang di tengah jalan, adegannya diputar lagi dari awal
+  const finish = useCallback(() => {
+    plays = false;
+    setStage("over");
     try {
-      sessionStorage.setItem(INTRO_STORAGE_KEY, "1");
+      sessionStorage.setItem(SEEN_KEY, "1");
     } catch {}
   }, []);
 
   useEffect(() => {
+    // Render pertama masih mengikuti HTML dari server, yang belum tahu keputusan introScript
+    if (!done && !readPlays()) return;
+    window.__introLive = true;
     document.documentElement.setAttribute("data-intro", done ? "done" : "playing");
-    if (done) {
-      lenis?.start();
-    } else {
+    if (done) lenis?.start();
+    else {
       window.scrollTo(0, 0);
       lenis?.stop();
     }
@@ -56,10 +86,7 @@ export function IntroProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <IntroContext.Provider value={{ done }}>
-      {/* Jika intro sudah pernah dilihat, preloader dilepas tanpa animasi keluar */}
-      {settings.features.preloader && !seen && (
-        <AnimatePresence onExitComplete={markSeen}>{!finished && <Preloader key="preloader" onComplete={finish} />}</AnimatePresence>
-      )}
+      {on && stage !== "over" && <Preloader onArrive={arrive} onOver={finish} />}
       {children}
     </IntroContext.Provider>
   );
