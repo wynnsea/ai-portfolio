@@ -43,6 +43,7 @@ export function BlogList({ posts, startIndex = 0 }: { posts: Post[]; startIndex?
           >
             <Link
               href={href(`/blog/${post.slug}`)}
+              prefetch
               className={`group grid grid-cols-[auto_1fr_auto] items-center gap-4 px-5 py-5 transition-opacity duration-500 md:grid-cols-12 md:gap-6 md:px-8 md:py-6 ${
                 active !== null && active !== i ? "md:opacity-40" : ""
               }`}

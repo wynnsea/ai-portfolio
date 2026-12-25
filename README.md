@@ -6,7 +6,7 @@ Website portofolio personal Wayan, Junior AI Engineer. Dibangun dengan Next.js 1
 
 - **Hero section**: foto di kiri, "Hello" dan deskripsi di kanan, rail vertikal, statistik, responsif.
 - **Palet warna**: `#222222` primary, `#7B7B7B` secondary, `#F8F8F8` tertiary, `#FFFFFF` white.
-- **Animasi**: preloader yang naik dari dasar laut ke permukaan, parallax berlapis, reveal per section, smooth scroll.
+- **Animasi**: preloader yang naik dari dasar laut ke permukaan, pindah halaman yang terbawa ombak, parallax berlapis, reveal per section, smooth scroll.
 
 ## Tahap 2 (selesai)
 

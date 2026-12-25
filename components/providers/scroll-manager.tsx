@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useLenis } from "lenis/react";
+import { primeWave, rideTo, settle } from "@/components/motion/wave-ride";
 
 /**
  * Pengatur posisi scroll antar halaman.
@@ -13,6 +14,8 @@ import { useLenis } from "lenis/react";
  * - Navigasi biasa ke halaman lain → mulai dari atas.
  * - Navigasi ke "/#section", atau membuka tautan itu dari luar → langsung ke section itu.
  * - Tombol back/forward browser & reload → kembali ke posisi terakhir di halaman itu.
+ *
+ * Semua klik tautan ke halaman lain lewat sini, jadi di sini juga halamannya diantar ombak (components/motion/wave-ride.ts).
  */
 
 const STORAGE_KEY = "wynnsea-scroll-positions";
@@ -100,8 +103,12 @@ function landOn(id: string, scroll: (target: HTMLElement) => void) {
   return stop;
 }
 
+/** Pindah bahasa bukan pindah tempat (hreflang), dan panel admin memuat ulang penuh */
+const ridable = (link: HTMLAnchorElement) => !link.hreflang && !link.hasAttribute("download") && !link.pathname.startsWith("/admin");
+
 export function ScrollManager() {
   const pathname = usePathname();
+  const router = useRouter();
   const lenis = useLenis();
   const isPop = useRef(false);
   // Selama pindah halaman, jangan simpan posisi (bisa menimpa posisi halaman lama dengan 0)
@@ -113,8 +120,11 @@ export function ScrollManager() {
   useEffect(() => {
     const previous = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
+    // Buih ombaknya diambil setelah halaman pertama selesai dimuat, supaya tidak berebut jaringan dengan isinya
+    const timer = setTimeout(primeWave, 2500);
     return () => {
       window.history.scrollRestoration = previous;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -138,6 +148,10 @@ export function ScrollManager() {
       if (link.pathname === window.location.pathname) return; // cuma pindah section di halaman yang sama
       savePosition(window.location.pathname, window.scrollY);
       frozen.current = true;
+      // BackLink memilih sendiri antara maju dan mundur
+      if (!ridable(link) || link.hasAttribute("data-back")) return;
+      e.preventDefault(); // <Link> tidak ikut membuka halamannya
+      rideTo(link.href, () => router.push(link.pathname + link.search + link.hash));
     };
     const onHide = () => savePosition(window.location.pathname, window.scrollY);
 
@@ -152,7 +166,7 @@ export function ScrollManager() {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("pagehide", onHide);
     };
-  }, []);
+  }, [router]);
 
   // Atur posisi setiap kali halaman berganti
   useEffect(() => {
@@ -177,10 +191,15 @@ export function ScrollManager() {
       lenis.scrollTo(target, { immediate: true, force: true, offset: target instanceof HTMLElement ? -24 : 0 });
       frozen.current = false;
       reveal();
+      settle();
     };
 
     const unfreeze = () => {
       frozen.current = false;
+    };
+    const giveUp = () => {
+      unfreeze();
+      settle();
     };
     let cancel = () => {};
     if (firstRun.current) {
@@ -200,10 +219,10 @@ export function ScrollManager() {
           // Back/forward: kembali ke posisi terakhir di halaman ini
           isPop.current = false;
           const saved = readPositions()[pathname] ?? 0;
-          cancel = scrollWhenReady(() => saved, canReach, to, unfreeze);
+          cancel = scrollWhenReady(() => saved, canReach, to, giveUp);
         } else if (hashId()) {
           const id = hashId();
-          cancel = scrollWhenReady(() => document.getElementById(id), canReach, to, unfreeze);
+          cancel = scrollWhenReady(() => document.getElementById(id), canReach, to, giveUp);
         } else {
           to(0);
         }

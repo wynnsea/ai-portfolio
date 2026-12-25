@@ -9,6 +9,7 @@ import { useSiteSettings } from "@/components/providers/site-settings-provider";
 import type { SeaAction, SeaReply } from "@/lib/ai/types";
 import { useIntro } from "@/components/providers/intro-provider";
 import { AiBadge, ThinkingDots, Typewriter } from "@/components/ai/typewriter";
+import { rideTo } from "@/components/motion/wave-ride";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { FreeJelly } from "@/components/ocean/free-jelly";
 import { site } from "@/lib/site";
@@ -236,7 +237,7 @@ export function ChatLauncher() {
     if (hash && isHomePath(pathname ?? "/")) {
       if (lenis) glideTo(lenis, hash, { offset: -24 });
     } else {
-      router.push(target);
+      rideTo(target, () => router.push(target));
     }
     // Di layar kecil, tutup panel supaya halaman tujuan kelihatan
     if (window.innerWidth < 768) closePanel();

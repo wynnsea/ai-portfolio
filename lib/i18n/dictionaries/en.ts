@@ -270,7 +270,6 @@ const en: Dictionary = {
   },
   contact: {
     label: "09 / Contact",
-    bgText: "Let's talk",
     headline: "Have an idea or an opportunity? Let's talk.",
     body: "I'm open to AI integration projects, job opportunities, and conversations about technology. Leave a message through the form or reach me directly by email.",
     directEmail: "Email me directly",

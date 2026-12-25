@@ -1,4 +1,3 @@
-import { Parallax } from "@/components/motion/parallax";
 import { Reveal } from "@/components/motion/reveal";
 import type { SiteSettings } from "@/lib/public-api";
 import { ContactForm } from "@/components/contact-form";
@@ -6,19 +5,17 @@ import { Surface } from "@/components/ocean/surface";
 import { Bubbles, Caustics } from "@/components/ocean/sea-fx";
 import { getDictionary, type Locale } from "@/lib/i18n";
 
-/** Akhir setiap halaman = dasar laut: tanpa latar sendiri, langsung di atas adegan 3D */
+/**
+ * Akhir setiap halaman = dasar laut: tanpa latar sendiri, langsung di atas adegan 3D. Ruang kosong di bawahnya untuk tulisan
+ * "Let's talk" yang digores di pasir (Ground.write di components/ocean/seabed.ts).
+ */
 export function ContactFooter({ settings, lang = "id" }: { settings: SiteSettings; lang?: Locale }) {
   const t = getDictionary(lang).contact;
   return (
-    <footer id="contact" className="relative overflow-hidden py-28 text-white md:py-40">
+    <footer id="contact" className="relative overflow-hidden pb-[44svh] pt-28 text-white md:pb-[42svh] md:pt-40">
       {/* Cahaya hangat lentera dari bawah & gelembung kecil */}
       <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3 bg-[radial-gradient(ellipse_60%_60%_at_78%_100%,rgb(255_176_103/0.16),transparent_70%)]" />
       <Bubbles count={6} height="90vh" />
-      <Parallax offset={-80} className="pointer-events-none absolute bottom-0 left-0 right-0 select-none">
-        <p aria-hidden className="whitespace-nowrap text-[22vw] font-semibold leading-none tracking-[-0.06em] text-white/[0.04]">
-          {t.bgText}
-        </p>
-      </Parallax>
 
       <div className="relative mx-auto max-w-7xl px-6 lg:pl-24">
         <Reveal>
@@ -89,7 +86,7 @@ export function ContactFooter({ settings, lang = "id" }: { settings: SiteSetting
           </div>
         </div>
 
-        <div className="mt-24 flex flex-col justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/65 md:flex-row">
+        <div className="mt-24 flex flex-col justify-between gap-2 border-t border-white/10 pt-6 text-xs text-white/80 md:flex-row">
           <span className="font-semibold tracking-[0.3em] text-white/85">{settings.brand}</span>
           <span>
             {settings.name} · {settings.role}, {settings.location}

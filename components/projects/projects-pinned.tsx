@@ -164,6 +164,8 @@ export function ProjectsPinned({ professional, personal }: { professional: Proje
                   <Link
                     key={project.slug}
                     href={href(`/projects/${project.slug}`)}
+                    // Isinya diambil lebih dulu, jadi halamannya sudah siap saat ombaknya lewat (wave-ride.ts)
+                    prefetch
                     data-cover
                     inert={i !== active}
                     aria-label={fmt(t.viewProjectAria, { title: project.title })}

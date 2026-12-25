@@ -147,6 +147,7 @@ export function ActivityCard({
           Dari galeri, klik foto baru masuk ke halaman detail. */}
       <Link
         href={href(`/activities#${activitySlug(activity)}`)}
+        prefetch
         tabIndex={duplicate ? -1 : undefined}
         aria-label={fmt(t.activities.viewAria, { title: activity.title })}
         className={`group block w-full text-left transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${tilt}`}

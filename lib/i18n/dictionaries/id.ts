@@ -277,7 +277,6 @@ const id = {
   },
   contact: {
     label: "09 / Kontak",
-    bgText: "Mari bicara",
     headline: "Punya ide atau peluang kerja? Mari berdiskusi.",
     body: "Saya terbuka untuk kolaborasi integrasi AI, peluang kerja, maupun diskusi seputar teknologi. Tinggalkan pesan lewat formulir, atau hubungi saya langsung lewat email.",
     directEmail: "Email langsung",

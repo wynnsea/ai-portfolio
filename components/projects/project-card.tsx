@@ -44,6 +44,7 @@ export function HorizontalProjectCard({
     <div className={`shrink-0 transition-transform duration-700 ease-expo ${staggerClass} ${cardClass}`}>
       <Link
         href={href(`/projects/${project.slug}`)}
+        prefetch
         className={`group block transition-[rotate,translate] duration-700 ease-expo hover:-translate-y-2 hover:rotate-0 ${rotateClass}`}
       >
         <div className="relative max-h-[42svh] overflow-hidden rounded-[1.75rem] ring-1 ring-foam/20 shadow-[0_30px_60px_-30px_rgba(0,0,0,0.7)]">

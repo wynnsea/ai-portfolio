@@ -4,7 +4,8 @@
  *
  * Di atas air:
  *   langit (gradasi, bintang berkelip, awan fbm, bulan bertekstur / matahari), laut dengan 7 gelombang tajam + riak,
- *   pantulan Fresnel, jejak kilau bulan/matahari, lentera kertas (tōrō nagashi) dengan pantulan bergetar.
+ *   pantulan Fresnel, jejak kilau bulan/matahari, lentera kertas (tōrō nagashi) dengan pantulan bergetar, dan satu pulau
+ *   kecil dengan pohon kelapa di cakrawala.
  * Di bawah air:
  *   warna badan air menurut kedalaman, permukaan dilihat dari bawah (jendela Snell: langit terlihat di kerucut 48°,
  *   di luarnya pantulan total), berkas cahaya (god rays) yang mengikuti arah bulan/matahari. Cahaya matahari habis di zona
@@ -57,6 +58,9 @@ uniform vec3 uCamPos;
 uniform mat4 uCamWorld;
 uniform mat4 uInvProj;
 uniform vec3 uLightDir;
+uniform sampler2D uIsle;
+uniform vec4 uIsleAt;
+uniform vec2 uIsleView;
 
 varying vec2 vNdc;
 ${WATER_GLSL}
@@ -100,7 +104,8 @@ vec3 lightColor() {
 
 // ---------------------------------------------------------------- langit
 
-vec3 skyColor(vec3 rd, bool withStars) {
+// Warna udaranya saja, tanpa bintang, awan, dan piringan bulan. Cukup untuk kabut di cakrawala. d = searah cahaya atau tidak
+vec3 airColor(vec3 rd, float d) {
   float y = max(rd.y, 0.0);
   vec3 nightZenith = vec3(0.002, 0.005, 0.012);
   vec3 nightHorizon = vec3(0.022, 0.05, 0.09);
@@ -110,10 +115,13 @@ vec3 skyColor(vec3 rd, bool withStars) {
 
   vec3 col = mix(mix(nightHorizon, dayHorizon, uDay), mix(nightZenith, dayZenith, uDay), pow(y, 0.45));
   col += duskGlow * uDusk * (1.0 - uDay) * exp(-y * 14.0) * 0.55;
+  return col + lightColor() * (pow(d, 24.0) * mix(0.035, 0.10, uDay) + pow(d, 2600.0) * mix(0.22, 0.9, uDay));
+}
 
+vec3 skyColor(vec3 rd, bool withStars) {
   vec3 ld = uLightDir;
   float d = max(dot(rd, ld), 0.0);
-  col += lightColor() * (pow(d, 24.0) * mix(0.035, 0.10, uDay) + pow(d, 2600.0) * mix(0.22, 0.9, uDay));
+  vec3 col = airColor(rd, d);
 
   if (withStars && uDay < 0.99) {
     vec2 sp = rd.xz / (rd.y + 0.18) * 90.0;
@@ -145,6 +153,36 @@ vec3 skyColor(vec3 rd, bool withStars) {
   vec3 moonSurface = vec3(0.95, 0.96, 1.0) * (1.0 - maria * 0.28);
   col = mix(col, mix(moonSurface * 3.2, vec3(1.0, 0.97, 0.9) * 6.0, uDay), disc);
   return col;
+}
+
+/*
+ * Pulau kelapa di cakrawala: satu bidang tegak di kejauhan. Teksturnya tiga ubin dari atas ke bawah: siang, malam, dan bentuknya.
+ * uIsleAt = tengah (x), jarak, setengah lebar, tinggi (m); uIsleView = LOD di layar ini dan seberapa tampak. Garis airnya di y = 0.
+ */
+vec4 isle(vec3 ro, vec3 rd, float blur) {
+  if (uIsleView.y < 0.004 || rd.z > -0.05) return vec4(0.0);
+  float t = -(uIsleAt.y + ro.z) / rd.z;
+  vec2 p = vec2((ro.x + rd.x * t - uIsleAt.x) / uIsleAt.z, (ro.y + rd.y * t) / uIsleAt.w);
+  if (abs(p.x) > 0.99 || p.y < 0.0 || p.y > 0.99) return vec4(0.0);
+
+  // Angin: pucuknya berayun pelan, daunnya bergetar sedikit; pangkal batangnya diam
+  float free = smoothstep(0.22, 1.0, p.y);
+  p.x += (sin(uTime * 0.7 + p.x * 2.6) * 0.011 + sin(uTime * 2.1 + p.x * 17.0 + p.y * 11.0) * 0.0035) * free;
+
+  float lod = uIsleView.x + blur;
+  float edge = 1.5 * exp2(max(lod, 0.0)) / 768.0;
+  vec2 uv = vec2(p.x * 0.5 + 0.5, clamp((1.0 - p.y) / 3.0, edge, 1.0 / 3.0 - edge));
+  float a = smoothstep(0.03, 0.97, textureLod(uIsle, uv + vec2(0.0, 2.0 / 3.0), lod).r);
+  if (a < 0.004) return vec4(0.0);
+  vec3 lit = mix(textureLod(uIsle, uv + vec2(0.0, 1.0 / 3.0), lod).rgb, textureLod(uIsle, uv, lod).rgb, uDay);
+  // Gambarnya sudah berupa warna di layar: dikembalikan ke cahaya sebelum tone mapping
+  vec3 c = -log(1.0 - min(pow(lit, vec3(2.2)), 0.97)) / 1.25;
+  // Riak tipis yang naik-turun di tepi pasir
+  float swash = 0.012 + 0.007 * sin(uTime * 0.55 + p.x * 9.0) + 0.006 * vnoise(vec2(p.x * 40.0, uTime * 0.25));
+  c = mix(c, mix(vec3(0.12, 0.17, 0.23), vec3(1.0, 1.05, 1.05), uDay), 0.6 * smoothstep(swash + 0.008, swash - 0.004, p.y));
+  // Jauh, jadi tersaput udara laut: langit di belakangnya sedikit tembus. Jangan memanggil skyColor() di sini, shadernya jadi
+  // jauh lebih lama dikompilasi
+  return vec4(c, a * uIsleView.y * mix(0.76, 0.7, uDay));
 }
 
 // ---------------------------------------------------------------- permukaan laut
@@ -218,6 +256,10 @@ vec3 aboveScene(vec3 ro, vec3 rd) {
   vec3 lanternCol = vec3(1.0, 0.62, 0.28);
   float lanternAmt = 1.0 - uDay;
   vec3 col;
+  // Pulaunya dilihat langsung, atau lewat pantulan di air yang ada di depannya. seen = terang, pekat, kabur
+  vec3 from = ro;
+  vec3 to = rd;
+  vec3 seen = vec3(1.0, 1.0, 0.0);
 
   if (rd.y < -0.0005) {
     float t = -ro.y / rd.y;
@@ -258,10 +300,20 @@ vec3 aboveScene(vec3 ro, vec3 rd) {
       }
       col += lanternCol * (pool * 0.12 + reflGlow * 0.35) * lanternAmt;
     }
-    col = mix(col, skyColor(normalize(vec3(rd.x, 0.001, rd.z)), false), 1.0 - exp(-t * 0.012));
+    vec3 far = normalize(vec3(rd.x, 0.001, rd.z));
+    col = mix(col, airColor(far, max(dot(far, ld), 0.0)), 1.0 - exp(-t * 0.012));
+    if (p.z > -uIsleAt.y) {
+      from = p;
+      to = refl;
+      seen = vec3(mix(1.0, 0.7, smoothstep(0.02, 0.17, -rd.y)), fresnel * mix(0.82, 0.53, smoothstep(0.012, 0.06, -rd.y)), 0.8);
+    }
   } else {
     col = skyColor(rd, true);
   }
+
+  // Setelah kabut: pantulannya justru paling jelas di kaki pulau, lalu pecah oleh ombak yang mendekat
+  vec4 land = isle(from, to, seen.z);
+  col = mix(col, land.rgb * seen.x, land.a * seen.y);
 
   if (lanternAmt > 0.001) {
     float maxT = rd.y < 0.0 ? -ro.y / rd.y + 0.5 : 400.0;

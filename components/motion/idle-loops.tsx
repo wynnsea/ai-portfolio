@@ -8,7 +8,8 @@ const LOOPS = ".caustics, .sea-float, .sea-bubbles, .tide, .sonar-sweep, .animat
 /**
  * Melepas animasi CSS berulang selama elemennya di luar layar (lihat `[data-idle]` di globals.css). Kalau dibiarkan jalan,
  * browser menghitung ulang gaya semuanya di setiap frame, dan itu separuh lebih dari beban halaman.
- * Dipasang sekali di SiteChrome; elemen baru (pindah halaman, isi yang menyusul) ikut diawasi otomatis.
+ * Dipasang di PageContent, di dalam <Suspense> isi halaman: atributnya baru boleh ditempel setelah React menghidupkan elemennya.
+ * Elemen yang menyusul ikut diawasi otomatis.
  */
 export function IdleLoops() {
   useEffect(() => {

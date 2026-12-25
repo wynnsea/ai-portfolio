@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useLenis } from "lenis/react";
 import type { SearchItem } from "@/lib/ai/types";
 import { AiBadge } from "@/components/ai/typewriter";
+import { rideTo } from "@/components/motion/wave-ride";
 import { buildSearchIndex } from "@/lib/ai/search-index";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { isHomePath, localePath, splitLocale } from "@/lib/i18n/config";
@@ -201,7 +202,7 @@ export function CommandPalette({ items }: { items: SearchItem[] }) {
     close();
     const { path } = splitLocale(item.href.split("#")[0] || "/");
     const hash = item.href.includes("#") && path === "/" ? `#${item.href.split("#")[1]}` : null;
-    if (!hash || !isHomePath(pathname)) router.push(item.href);
+    if (!hash || !isHomePath(pathname)) rideTo(item.href, () => router.push(item.href));
     else if (lenis) glideTo(lenis, hash, { offset: -24 });
   }
 

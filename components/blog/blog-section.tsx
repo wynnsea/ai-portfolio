@@ -39,7 +39,7 @@ export function BlogSection({ posts, lang = "id" }: { posts: Post[]; lang?: Loca
         {/* Artikel terbaru */}
         <Surface className="mt-16 md:mt-24">
         <TiltCard max={3} className="rounded-[2.5rem]">
-        <Link href={localePath(lang, `/blog/${featured.slug}`)} className="sea-glass group grid items-center gap-8 rounded-[2.5rem] p-3 md:grid-cols-12 md:gap-10">
+        <Link href={localePath(lang, `/blog/${featured.slug}`)} prefetch className="sea-glass group grid items-center gap-8 rounded-[2.5rem] p-3 md:grid-cols-12 md:gap-10">
           <div className="md:col-span-7">
             <div className="relative overflow-hidden rounded-[2rem]">
               <ParallaxMedia className="aspect-[16/10]">

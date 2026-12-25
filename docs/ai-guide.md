@@ -69,10 +69,12 @@ app/
   global-error.tsx     jaring terakhir kalau kerangka situsnya sendiri yang gagal: membawa html, gaya, dan font sendiri
 components/
   *-section.tsx        satu file per section homepage
-  motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced, IdleLoops
+  motion/              Reveal, Parallax, ParallaxMedia, presence (Collapse, Swap), useReduced, IdleLoops,
+                       wave-ride.ts + arrival.tsx (pindah halaman terbawa ombak)
   providers/           smooth scroll (Lenis), intro/preloader, scroll manager, site settings
   admin/               shell, crud-page (generik), resources (konfigurasi tiap menu), ui
   ocean/               laut 3D semua halaman publik (three.js) dan komponen bertema laut, lihat bagian 5
+  page-content.tsx     kerangka isi semua halaman publik: Suspense + kerangka tunggu, IdleLoops, Arrival
   detail-parts.tsx     bagian bersama halaman detail: DetailNav, BackArrow, MetaPanel, SectionLabel, NextDive
   not-found-content.tsx, error-content.tsx, water-cursor.tsx, preloader.tsx
   wave.tsx, wave-dolphin.tsx, dolphin-mascot.tsx   sudah tidak dipakai (sisa tampilan lama)
@@ -89,6 +91,7 @@ public/images/
   projects/<slug>.webp   cover proyek
   ecosystem/<id>.webp    screenshot produk ekosistem
   og/<bahasa>.jpg        gambar pratinjau tautan (1200×630)
+  sea/                   tekstur laut buatan sendiri: pulau kelapa, buih ombak, tulisan di pasir (format: bagian 5)
 public/cursors/        kursor buatan sendiri: SVG 32×32 + WebP 64×64 untuk Safari
 supabase/migrations/   file SQL bernomor tanggal (YYYYMMDDHHMMSS_nama.sql)
 docs/                  dokumen ini + brief lain
@@ -193,8 +196,9 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
   | `ascent.ts` | adegan pembuka: ketinggian kamera saat naik dari dasar palung, dibaca bersama oleh `preloader.tsx` dan adegan laut |
   | `ocean-scene.ts` | kamera, cahaya, kabut, penghuni dekat permukaan, paus |
   | `deep-sea.ts`, `deep-life.ts` | penghuni laut dalam & kapan mereka tampil; bentuk siphonophore, gurita dumbo, ikan siput, amphipoda |
-  | `seabed.ts` | dasar laut: Palung Mariana (homepage & 404) dan dataran untuk halaman lain, lengkap dengan lentera batunya |
-  | `ocean-shader.ts` | latar tak terhingga: langit, permukaan, bawah air, god rays |
+  | `seabed.ts` | dasar laut: Palung Mariana (homepage & 404) dan dataran untuk halaman lain, lengkap dengan lentera batu dan tulisan "Let's talk" di pasirnya |
+  | `ocean-shader.ts` | latar tak terhingga: langit, permukaan, pulau kelapa di cakrawala, bawah air, god rays |
+  | `texture.ts` | membuka gambar dari `public/` jadi tekstur tanpa menahan halaman (baris pertama gambar = v 0) |
   | `cetacean.ts` | pembuat bentuk, kulit, dan pantulan lumba-lumba & paus (prosedural, tanpa berkas model) |
   | `whale.ts` | bentuk & motif kulit paus bungkuk |
   | `swimmer.ts`, `leap.ts` | cara mereka berenang; jalur bernapas & melompat di hero |
@@ -215,6 +219,11 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
     lurus), `bead` (penanda daftar), `air-bubble`, `pearl`, `sea-chart` (cover tanpa gambar), `dive-rope`, `sea-float`.
   - Ubur-ubur dan ikan bisa lewat tepat di belakang tulisan. `text-secondary` di dalam `.sea-ink` punya `text-shadow` gelap
     untuk itu; jangan dihapus, dan jangan menaikkan `uGlow` di `jelly-bloom.ts` tanpa mengukur ulang kontras teks kecil.
+  - **"Let's talk" di footer digores di pasir**, bukan teks HTML, dan sama di semua bahasa (keputusan user). `Ground.write()` di
+    `seabed.ts` mengatur letaknya: sebaris di layar lebar, dua baris di layar tegak. Pasir di sekitarnya diratakan (`relief`) dan
+    batu digeser dari sana (`clearOf`). Ruang kosongnya di halaman adalah padding bawah `contact-footer.tsx`; jangan diisi. Halaman
+    404 tidak punya footer, jadi pasirnya polos. Teksturnya `sea/lets-talk.webp`: dua ubin (atas "Let's", bawah "talk"), R dan G =
+    kemiringan pasir, B = tinggi, 127,5 = datar.
   - `Caustics` jangan dipasang di atas screenshot yang isinya perlu dibaca (mis. Ekosistem): cukup muncul tipis saat hover.
   - Lumba-lumba dan paus digerakkan lewat **kepalanya saja** (`follow` untuk jalur pasti, `chase` untuk mengejar titik); badan
     mengikuti jejaknya, jadi jangan memutar mesh-nya langsung. Pemandu berganti peran (beraksi di hero ↔ menemani kamera)
@@ -247,6 +256,18 @@ Identitas visual situs: laut yang tenang + kanji Jepang.
       apa pun ikut tersendat. Itu sebabnya layarnya gelap dan tenang dulu.
     - Tanpa WebGL, koneksi lambat, atau lebih dari 6,5 detik: layar gelapnya memudar ke hero, lautnya menyusul. Kalau JavaScript
       gagal dimuat, preloadernya lepas sendiri setelah 8 detik.
+- **Pindah halaman = terbawa ombak** (`components/motion/wave-ride.ts`). Isi halaman lama tersapu, buih lewat di depannya, isi
+  halaman baru hanyut masuk lalu tenang; semuanya sekitar satu detik. Tombol kembali: ombaknya datang dari arah sebaliknya.
+  - Semua tautan ke halaman lain sudah ikut lewat `scroll-manager.tsx`, cukup pakai `<Link>` biasa. Yang memanggil `router.push`
+    sendiri harus dibungkus `rideTo(href, () => router.push(href))`. Tidak dipakai saat ganti bahasa, tombol kembali milik browser,
+    dan reduced motion.
+  - Tautan ke halaman detail (proyek, artikel, kegiatan) diberi `prefetch`, supaya isinya sudah ada saat ombaknya lewat. Next tidak
+    mengambilnya lebih awal di `npm run dev`, jadi di sana perpindahannya lebih lama sekitar setengah sampai satu detik.
+  - Halaman baru harus memakai `PageContent`; `Arrival` di dalamnya memberi tahu ombak bahwa isinya sudah datang.
+  - Hanya `translate`, `rotate`, dan `opacity` pada potongan isi yang terlihat. Jangan memberi transform pada `<main>`: section yang
+    disematkan GSAP ikut bergeser.
+  - Kerangka tunggu (`page-skeleton.tsx`, kelas `page-wait`) baru muncul setelah 0,9 detik. Jangan menambah layar memuat lain.
+  - `sea/foam.webp` adalah hasil simulasi air dengan tepi depan ombak di sisi kiri; diambil setelah halaman pertama selesai dimuat.
 - Easing standar: `ease-expo` (cubic-bezier 0.16, 1, 0.3, 1). Durasi transisi biasanya 500 ms untuk hover dan 1000 sampai 1200 ms untuk gerakan besar.
 - **Lompat ke section selalu lewat `glideTo()`** (`lib/scroll.ts`): menu, tombol hero, panah ke atas, pencarian, SEA AI. Makin
   jauh makin lama (paling lama 4 detik), berangkat dan berhentinya pelan. Jangan memanggil `lenis.scrollTo` dengan durasi sendiri.
@@ -323,6 +344,10 @@ besar (baris kedua miring), perkenalan singkat, dua tombol ("Lihat karya" ke #pr
 Di kanan, lumba-lumba 3D muncul bernapas lalu melompat (`leap.ts`). Lompatannya sengaja tegak supaya muat di ruang kosong di
 samping judul; di layar tegak ia di tengah, di atas judul. Lumba-lumba itu murni pemandangan: **jangan beri balon kata,
 label, atau area klik**.
+Di cakrawala, di kanan judul, ada **pulau kecil dengan pohon kelapa** yang sengaja terlihat jauh, juga murni pemandangan. Ia
+digambar shader latar (`isle()` di `ocean-shader.ts`; letak dan jaraknya di `resize()` `ocean-scene.ts`), jadi ikut kabut udara,
+terpantul di ombak, dan daunnya bergoyang pelan. Gambarnya `sea/island.webp`: tiga ubin 512×256 dari atas ke bawah, yaitu siang,
+malam, dan bentuknya (putih = pulau); satu ubin = 30×15 m dengan garis air di tepi bawah.
 Judul harus selalu pas dua baris (Jepang di HP boleh tiga): ukurannya dihitung dari `TITLE_EM` di `hero.tsx`, yaitu lebar baris
 terpanjang per bahasa. Ukur ulang kalau teks judulnya diganti, supaya tidak naik ke balik navbar di layar pendek.
 Tema malam/siang diganti dengan **mengklik bulan/matahari**: bulan berubah jadi matahari dan menyeberang ke sisi langit
@@ -444,6 +469,8 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
 - Animasi yang berjalan terus (ticker GSAP, rotasi `repeat: -1`) **dijeda saat section tidak terlihat** (ScrollTrigger `onToggle`).
   Animasi CSS yang berulang (`infinite`) dilepas otomatis oleh `IdleLoops` saat di luar layar: **daftarkan kelasnya di `LOOPS`**
   (`components/motion/idle-loops.tsx`). Tiap animasi CSS dihitung browser setiap bingkai, juga yang tidak terlihat.
+- **Yang mengubah elemen isi halaman dari luar React dipasang di `PageContent`, bukan di layout.** Efek di layout berjalan selagi
+  isi halaman masih HTML dari server, lalu React melaporkan error hydration ("attributes didn't match").
 - **Jangan membaca `window.scrollY`, `getBoundingClientRect`, atau `offsetHeight` di dalam sesuatu yang berjalan tiap bingkai
   atau tiap gulir.** Posisi gulir ambil dari `scrollTop()` (`lib/scroll.ts`); section yang aktif dari `IntersectionObserver`.
 - Teks yang berubah tiap bingkai (mis. angka meter di `depth-gauge.tsx`) diganti lewat `firstChild.nodeValue`, bukan
@@ -453,6 +480,9 @@ Admin punya palet sendiri (`ad`, `ad-deep`, `ad-soft`, `ad-ink`, `ad-muted`, `ad
   `finish()` untuk paus & laut dalam setelah lautnya tampil dan adegan pembuka selesai (`afterAscent()`; kerja berat lain di awal
   homepage juga harus menunggu itu). Penghuni baru dibuat di `build()` atau `DeepSea.build()`, supaya ikut
   dikompilasi dan digambar sekali oleh `warm()`; tanpa itu halaman tersendat saat ia pertama kali masuk layar.
+- **Preloader menunggu shader latar (`ocean-shader.ts`) selesai dikompilasi**, dan setiap fungsi yang dipanggil di dua tempat
+  dihitung dua kali. `skyColor()` paling mahal (awan dan tekstur bulan, sekitar 100 ms per panggilan di laptop): untuk kabut di
+  cakrawala pakai `airColor()`, dan benda baru di langit cukup satu panggilan.
 - Skrip pihak ketiga dimuat saat dibutuhkan (Turnstile: ketika formulir kontak tinggal dua layar lagi).
 - Gambar lokal (`/images/...`) lewat `next/image` **tanpa** `unoptimized` supaya otomatis dikecilkan sesuai `sizes`.
   `unoptimized` hanya untuk URL luar (Supabase Storage). Keluarannya WebP saja (`formats` di `next.config.ts`, keputusan user).
@@ -518,6 +548,9 @@ Sebelum bilang selesai:
 3. Cek kontras di mode malam **dan** siang; teks `accent` tidak dipakai di atas putih.
 4. Kalau ada migrasi, beri tahu user nama filenya dan bahwa SQL harus dijalankan manual.
 5. Laporkan apa adanya: kalau ada yang gagal atau dilewati, katakan.
+
+Di `npm run dev`, perubahan `app/globals.css` kadang tertinggal satu versi (pemroses Tailwind-nya menyimpan salinan lama). Kalau gaya
+baru tidak muncul, simpan ulang berkasnya atau jalankan ulang servernya sebelum mencari kesalahan di tempat lain.
 
 ## 10. Aturan kerja dengan user
 

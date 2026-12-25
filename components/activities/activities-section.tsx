@@ -42,6 +42,7 @@ export function ActivitiesSection({ activities, lang = "id" }: { activities: Act
         <div className="relative mx-auto mt-14 flex max-w-7xl justify-end px-6 md:mt-20 lg:pl-24">
           <Link
             href={localePath(lang, "/activities")}
+            prefetch
             className="group inline-flex items-center gap-3 border-b border-primary pb-1 text-sm font-medium"
           >
             {t.viewAll}

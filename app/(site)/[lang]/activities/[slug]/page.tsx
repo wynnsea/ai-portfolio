@@ -1,5 +1,3 @@
-import { AutoTranslate } from "@/components/auto-translate";
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
@@ -16,6 +14,7 @@ import { Porthole } from "@/components/ocean/porthole";
 import { RippleTitle } from "@/components/ocean/ripple-title";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
+import { PageContent } from "@/components/page-content";
 import { ProjectDetailSkeleton } from "@/components/page-skeleton";
 import { fmt, getDictionary, hasLocale, localePath, type Locale } from "@/lib/i18n";
 import { languageAlternates, shareCard } from "@/lib/i18n/seo";
@@ -159,13 +158,8 @@ async function ActivityContent({ params }: { params: PageProps<"/[lang]/activiti
 
 export default function ActivityPage({ params }: PageProps<"/[lang]/activities/[slug]">) {
   return (
-    <>
-      <Suspense fallback={<ProjectDetailSkeleton />}>
-        <ActivityContent params={params} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <AutoTranslate />
-      </Suspense>
-    </>
+    <PageContent fallback={<ProjectDetailSkeleton />}>
+      <ActivityContent params={params} />
+    </PageContent>
   );
 }

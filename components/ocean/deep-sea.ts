@@ -46,6 +46,7 @@ export class DeepSea {
   private amphipods!: Amphipods;
   private trench!: Trench;
   private plain!: Plain;
+  private ground!: Ground;
   private spot = new THREE.Vector3();
 
   /** Dibuat bertahap, sama seperti OceanScene.build. `half` = setengah lebar pandangan pada jarak 1 m */
@@ -64,7 +65,7 @@ export class DeepSea {
     this.amphipods = new Amphipods(mobile ? 14 : 26);
     this.things.push(this.snailfish.mesh);
     yield;
-    const ground = new Ground(water, yield* grainTexture());
+    const ground = (this.ground = new Ground(water, yield* grainTexture()));
     yield true;
     this.trench = new Trench(ground);
     yield* this.trench.build(camZ, half);
@@ -79,10 +80,11 @@ export class DeepSea {
   resize({ half, px, camZ }: Pick<View, "half" | "px" | "camZ">) {
     this.bloom.resize(half, 1 / px, camZ);
     this.trench.fit(half);
+    this.ground.write(half, camZ, window.innerHeight);
   }
 
-  /** `floor`: dasar laut yang sedang dipakai, palung atau dataran pada ketinggian y tertentu */
-  update(view: View, floor: { trench: boolean; y: number }) {
+  /** `floor`: dasar laut yang sedang dipakai, palung atau dataran pada ketinggian y tertentu, dengan atau tanpa tulisan di pasirnya */
+  update(view: View, floor: { trench: boolean; y: number; written: boolean }) {
     const { t, camY, camZ, half, px, lamp } = view;
     const { lanternfish, snailfish, trench, plain } = this;
 
@@ -106,6 +108,7 @@ export class DeepSea {
     snailfish.mesh.visible = camY < -112 && camY > -152;
     if (snailfish.mesh.visible) snailfish.update(t, camZ, half, lamp);
 
+    this.ground.uniforms.uWritten.value = floor.written ? 1 : 0;
     trench.group.visible = floor.trench && camY < RIM_Y + 45;
     if (trench.group.visible) {
       trench.update(t);

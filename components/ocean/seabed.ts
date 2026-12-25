@@ -5,6 +5,7 @@
  * - Plain: dataran landai untuk halaman lain, dipindah-pindah ke dasar halamannya
  * Keduanya memakai material yang sama: batu & lumpur bertekstur, disinari lampu selam, makin jauh makin biru, lalu hilang ke
  * warna air yang persis sama dengan latar (WATER_GLSL).
+ * Di depan kamera, pasirnya digores "Let's talk" (penutup semua halaman yang punya footer kontak): lihat Ground.write.
  */
 
 import * as THREE from "three";
@@ -12,6 +13,7 @@ import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferG
 import { RIM_Y, SEABED_Y } from "@/components/ocean/dive";
 import { rand } from "@/components/ocean/life";
 import { WATER_GLSL } from "@/components/ocean/ocean-shader";
+import { loadTexture } from "@/components/ocean/texture";
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -85,6 +87,17 @@ export function* grainTexture(size = 128): Generator<undefined, THREE.Texture> {
 
 export type WaterUniforms = { uDay: { value: number }; uLamp: { value: number }; uLampDir: { value: THREE.Vector3 } };
 
+/** Tengah tulisan di pasir: sejauh ini di depan kamera (m). Di sana pasirnya lebih rata dan tidak ada batu */
+const WRITING = 5.9;
+/** Setengah ukuran satu ubin kata di tekstur, dan setengah lebar tulisan tiap katanya, dalam tinggi huruf kecil */
+const TILE = [2.4, 1.317];
+const WORDS = [1.97, 1.755];
+
+/** Naik-turunnya pasir (0..1) di titik ini: hampir rata di sekitar tulisan */
+const relief = (x: number, z: number, camZ: number) => 1 - 0.85 * Math.exp(-(((x / 4.4) ** 2 + ((z - camZ + WRITING) / 3.2) ** 2) ** 2));
+/** Benda yang jatuh di atas atau di depan tulisan digeser ke belakangnya */
+const clearOf = <T extends Spot>(spot: T, camZ: number): T => (Math.abs(spot.x) < 3.8 && spot.z > camZ - 8.4 ? { ...spot, z: spot.z - 6 } : spot);
+
 /** Yang dipakai bersama semua benda di dasar laut */
 export class Ground {
   readonly uniforms;
@@ -95,7 +108,43 @@ export class Ground {
       uGrain: { value: grain },
       /** Letak nyala lentera & kekuatannya */
       uFlame: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+      /** Goresan "Let's talk": kemiringan pasirnya (R ke samping, G ke arah kamera) dan tingginya (B). Satu kata per baris */
+      uScrawl: { value: new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1) as THREE.Texture },
+      /** Tiap kata: tengah (x, z) dan setengah ukuran ubinnya (m) */
+      uWords: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] },
+      /** 0 = halaman tanpa tulisan */
+      uWritten: { value: 1 },
     };
+    this.uniforms.uScrawl.value.needsUpdate = true;
+    loadTexture("/images/sea/lets-talk.webp").then(
+      (tex) => (this.uniforms.uScrawl.value = tex),
+      (err) => console.warn("[ocean]", err),
+    );
+  }
+
+  /**
+   * Letak tulisannya menurut setengah lebar pandangan pada jarak 1 m: sebaris di layar lebar, dua baris di layar tegak. Hurufnya
+   * dipanjangkan menjauhi kamera karena pasirnya dipandang miring. `vh` = tinggi layar (px): di layar pendek tulisannya sedikit
+   * lebih jauh supaya tidak tertutup dock.
+   */
+  write(half: number, camZ: number, vh: number) {
+    const [a, b] = this.uniforms.uWords.value;
+    const [lets, talk] = WORDS;
+    /** Setengah lebar pasir yang terlihat di jarak ini: kameranya 3 m di atas dasar dan menunduk 0,32 radian */
+    const reach = (z: number) => half * (z * 0.95 + 0.94);
+    const place = (word: THREE.Vector4, x: number, z: number, u: number) => word.set(x * u, camZ - z, TILE[0] * u, TILE[1] * u * 1.42);
+    if (half < 0.26) {
+      const u = Math.min(0.42, (reach(WRITING - 1.3) * 0.76) / talk);
+      const near = WRITING - 0.4;
+      place(a, -0.02, near + u * 3.9, u);
+      place(b, -0.12, near, u);
+    } else {
+      const gap = 0.6;
+      const mid = WRITING + Math.max(0, 900 - vh) * 0.0014;
+      const u = Math.min(0.56, (reach(mid - 1) * 1.6) / (lets * 2 + talk * 2 + gap));
+      place(a, -talk - gap / 2, mid, u);
+      place(b, lets + gap / 2, mid + 0.06, u);
+    }
   }
 
   /**
@@ -122,12 +171,28 @@ vClip = gl_Position;`,
 ${WATER_GLSL}
 uniform sampler2D uGrain;
 uniform vec4 uFlame;
+uniform sampler2D uScrawl;
+uniform vec4 uWords[2];
+uniform float uWritten;
 varying vec3 vGround;
 varying vec3 vGroundN;
 varying vec4 vClip;
 // Tekstur diproyeksikan dari tiga arah, jadi tidak melar di dinding tegak
 vec2 grain(vec3 p, vec3 w) {
   return texture2D(uGrain, p.zy).rg * w.x + texture2D(uGrain, p.xz).rg * w.y + texture2D(uGrain, p.xy).rg * w.z;
+}
+// Kemiringan (x, z) dan tinggi pasir yang digores
+vec3 scrawl(vec2 p) {
+  vec3 mark = vec3(0.0);
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  for (int i = 0; i < 2; i++) {
+    vec2 size = uWords[i].zw * 2.0;
+    vec2 at = (p - uWords[i].xy) / size + 0.5;
+    if (at.x < 0.0 || at.y < 0.0 || at.x > 1.0 || at.y > 1.0) continue;
+    vec2 half2 = vec2(1.0, 0.5);
+    mark += textureGrad(uScrawl, (at + vec2(0.0, float(i))) * half2, dx / size * half2, dy / size * half2).rgb - 0.5;
+  }
+  return mark * vec3(3.64, 3.64, 2.8) * uWritten;
 }`,
         )
         .replace(
@@ -147,7 +212,10 @@ vec3 gRock = vec3(0.17, 0.166, 0.166) * (0.35 + 0.95 * gMid.r) * (0.6 + 0.8 * gB
 }
 vec3 gSilt = vec3(0.3, 0.275, 0.225) * (0.62 + 0.4 * gMid.g + 0.3 * gBig.g) * (0.86 + 0.28 * gFine.g);
 diffuseColor.rgb = mix(gRock, gSilt, gMud);
-float gHigh = ${kind === "ground" ? "mix(gBig.r * 1.5 + gMid.r * 0.5 + gFine.r * 0.11, gMid.g * 0.2 + gFine.g * 0.05, gMud)" : "gMid.g * 0.12 + gFine.r * 0.05"};`,
+float gHigh = ${kind === "ground" ? "mix(gBig.r * 1.5 + gMid.r * 0.5 + gFine.r * 0.11, gMid.g * 0.2 + gFine.g * 0.05, gMud)" : "gMid.g * 0.12 + gFine.r * 0.05"};
+// Dasar goresannya terlindung cahaya, gundukan di tepinya lebih terang
+vec3 gMark = ${kind === "ground" ? "scrawl(vGround.xz)" : "vec3(0.0)"};
+diffuseColor.rgb *= 1.0 - 0.56 * smoothstep(0.0, 0.24, -gMark.z) + 0.55 * smoothstep(0.0, 0.1, gMark.z);`,
         )
         .replace(
           "#include <normal_fragment_maps>",
@@ -157,7 +225,9 @@ float gHigh = ${kind === "ground" ? "mix(gBig.r * 1.5 + gMid.r * 0.5 + gFine.r *
   vec3 rx = cross(dy, normal), ry = cross(normal, dx);
   float det = dot(dx, rx);
   normal = normalize(abs(det) * normal - sign(det) * (dFdx(gHigh) * rx + dFdy(gHigh) * ry));
-}`,
+}
+vec3 gFlat = normal;
+normal = normalize(normal - (viewMatrix * vec4(gMark.x, 0.0, gMark.y, 0.0)).xyz * 0.55);`,
         )
         .replace(
           "#include <emissivemap_fragment>",
@@ -165,7 +235,8 @@ float gHigh = ${kind === "ground" ? "mix(gBig.r * 1.5 + gMid.r * 0.5 + gFine.r *
 {
   vec3 to = uFlame.xyz - vGround;
   float far = length(to);
-  float facing = clamp(dot(inverseTransformDirection(normal, viewMatrix), to / far) * 0.75 + 0.25, 0.0, 1.0);
+  vec3 cut = normalize(inverseTransformDirection(gFlat, viewMatrix) - vec3(gMark.x, 0.0, gMark.y));
+  float facing = clamp(dot(cut, to / far) * 0.75 + 0.25, 0.0, 1.0);
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.5, 0.2) * uFlame.w * facing * exp(-far * 0.16) / (0.6 + far * far * 0.22);
 }`,
         )
@@ -183,7 +254,7 @@ ${
         )
         .replace("#include <fog_fragment>", "");
     };
-    mat.customProgramCacheKey = () => `ground-v1-${kind}-${melt}`;
+    mat.customProgramCacheKey = () => `ground-v2-${kind}-${melt}`;
     return mat;
   }
 }
@@ -302,12 +373,13 @@ const plainHeight = (x: number, z: number) =>
 /** Dataran landai di akhir halaman selain homepage */
 export class Plain extends SeaFloor {
   *build(camZ: number, half: number): Generator<undefined> {
+    const heightAt = (x: number, z: number) => plainHeight(x, z) * relief(x, z, camZ);
     const size = 170;
     const geo = new THREE.PlaneGeometry(size, size, 128, 128);
     geo.rotateX(-Math.PI / 2).translate(0, 0, camZ - 30);
     const p = geo.getAttribute("position");
     for (let i = 0; i < p.count; i++) {
-      p.setY(i, plainHeight(p.getX(i), p.getZ(i)));
+      p.setY(i, heightAt(p.getX(i), p.getZ(i)));
       if (i % 6000 === 5999) yield;
     }
     geo.computeVertexNormals();
@@ -317,12 +389,12 @@ export class Plain extends SeaFloor {
     yield;
     const stone = this.ground.material("stone");
     const spread = (n: number, wide: number, near: number, deep: number, size: () => number): Spot[] =>
-      Array.from({ length: n }, () => ({ x: (rand() - 0.5) * wide, z: camZ - near - rand() * deep, size: size() }));
-    this.group.add(new THREE.Mesh(rocks(spread(14, 34, 4, 30, () => 0.3 + rand() * 1.4), plainHeight), stone));
+      Array.from({ length: n }, () => clearOf({ x: (rand() - 0.5) * wide, z: camZ - near - rand() * deep, size: size() }, camZ));
+    this.group.add(new THREE.Mesh(rocks(spread(14, 34, 4, 30, () => 0.3 + rand() * 1.4), heightAt), stone));
     yield;
-    this.group.add(...seaPens(spread(22, 24, 3, 24, () => 0.6 + rand() * 1.1), plainHeight, this.glow));
+    this.group.add(...seaPens(spread(22, 24, 3, 24, () => 0.6 + rand() * 1.1), heightAt, this.glow));
     const x = this.lanternX(half);
-    this.placeLantern(x, camZ - 10, plainHeight(x, camZ - 10), stone);
+    this.placeLantern(x, camZ - 10, heightAt(x, camZ - 10), stone);
     yield;
   }
 }
@@ -351,7 +423,7 @@ export class Trench extends SeaFloor {
   }
 
   /** Ketinggian lumpur di dasar palung */
-  private floorHeight = (x: number, z: number) => SEABED_Y + (fbm(x * 0.09 + 80, z * 0.09 + 80) - 0.5) * 1.7;
+  private floorHeight = (x: number, z: number) => SEABED_Y + (fbm(x * 0.09 + 80, z * 0.09 + 80) - 0.5) * 1.7 * relief(x, z, this.camZ);
   /** Dataran abisal di atas bibir palung */
   private rimHeight = (x: number, z: number) => RIM_Y + (fbm(x * 0.07 + 20, z * 0.07 + 20) - 0.5) * 3 + Math.max(0, Math.abs(x) - 24) * 0.05;
 
@@ -433,7 +505,7 @@ export class Trench extends SeaFloor {
     const fallen = Array.from({ length: 16 }, (_, i): Spot => {
       const z = camZ - 5 - rand() * 30;
       const edge = i % 4 ? (i % 2 ? 1 : -1) * (4.6 + rand() * 2.6) : (rand() - 0.5) * 7;
-      return { x: (this.bend(z) + edge) * thin, z, size: (i % 4 ? 0.45 + rand() * 1.1 : 0.2 + rand() * 0.3) * Math.sqrt(thin) };
+      return clearOf({ x: (this.bend(z) + edge) * thin, z, size: (i % 4 ? 0.45 + rand() * 1.1 : 0.2 + rand() * 0.3) * Math.sqrt(thin) }, camZ);
     });
     this.group.add(new THREE.Mesh(rocks(fallen, floorAt), stone));
     yield;

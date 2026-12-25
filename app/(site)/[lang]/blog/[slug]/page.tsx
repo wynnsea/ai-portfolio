@@ -1,5 +1,3 @@
-import { AutoTranslate } from "@/components/auto-translate";
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,6 +14,7 @@ import { GlassFrame, Porthole } from "@/components/ocean/porthole";
 import { RippleTitle } from "@/components/ocean/ripple-title";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
+import { PageContent } from "@/components/page-content";
 import { BlogDetailSkeleton } from "@/components/page-skeleton";
 import { TldrBox } from "@/components/ai/tldr-box";
 import { formatDateFor, getDictionary, hasLocale, localePath, readTimeFor, type Locale } from "@/lib/i18n";
@@ -189,7 +188,7 @@ async function PostContent({ params }: { params: PageProps<"/[lang]/blog/[slug]"
                 {more.map((p, i) => (
                   <Parallax key={p.slug} offset={i === 0 ? 30 : -50} className={i === 1 ? "md:mt-24" : ""}>
                     <Reveal delay={i * 0.1}>
-                      <Link href={localePath(lang, `/blog/${p.slug}`)} className="group block">
+                      <Link href={localePath(lang, `/blog/${p.slug}`)} prefetch className="group block">
                         <GlassFrame className="aspect-[16/10]">
                           <div className="absolute inset-0 transition-transform duration-[1200ms] ease-expo group-hover:scale-105">
                             <ProjectCover project={p} index={posts.indexOf(p)} className="h-full w-full" sizes="(min-width: 768px) 45vw, 90vw" grayscale={false} />
@@ -217,12 +216,9 @@ export default function BlogPostPage({ params }: PageProps<"/[lang]/blog/[slug]"
   return (
     <>
       <ReadingProgress />
-      <Suspense fallback={<BlogDetailSkeleton />}>
+      <PageContent fallback={<BlogDetailSkeleton />}>
         <PostContent params={params} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <AutoTranslate />
-      </Suspense>
+      </PageContent>
     </>
   );
 }

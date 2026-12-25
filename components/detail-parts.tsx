@@ -85,7 +85,7 @@ export function MetaPanel({ items }: { items: { label: string; value: string }[]
 /** Tautan ke konten berikutnya di akhir halaman: judul besar + gambar di balik jendela kapal */
 export function NextDive({ href, label, title, children }: { href: string; label: string; title: string; children: ReactNode }) {
   return (
-    <Link href={href} className="group relative block">
+    <Link href={href} prefetch className="group relative block">
       <div className="mx-auto max-w-7xl px-6 lg:pl-24">
         <span aria-hidden className="tide" />
         <div className="grid items-center gap-10 py-20 md:grid-cols-12 md:gap-12 md:py-28">

@@ -1,5 +1,3 @@
-import { AutoTranslate } from "@/components/auto-translate";
-import { Suspense } from "react";
 import { Hero } from "@/components/hero";
 import { Statement } from "@/components/statement";
 import { AboutSection } from "@/components/about-section";
@@ -9,6 +7,7 @@ import { ActivitiesSection } from "@/components/activities/activities-section";
 import { BlogSection } from "@/components/blog/blog-section";
 import { JobMatchSection } from "@/components/ai/job-match-section";
 import { EcosystemSection } from "@/components/ecosystem-section";
+import { PageContent } from "@/components/page-content";
 import { ContactFooter } from "@/components/contact-footer";
 import {
   getCachedPublicActivities,
@@ -57,13 +56,8 @@ async function HomeContent({ params }: { params: PageProps<"/[lang]">["params"] 
 
 export default function Home({ params }: PageProps<"/[lang]">) {
   return (
-    <>
-      <Suspense fallback={<div className="min-h-svh" />}>
-        <HomeContent params={params} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <AutoTranslate />
-      </Suspense>
-    </>
+    <PageContent fallback={<div className="min-h-svh" />}>
+      <HomeContent params={params} />
+    </PageContent>
   );
 }

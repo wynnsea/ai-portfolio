@@ -1,5 +1,3 @@
-import { AutoTranslate } from "@/components/auto-translate";
-import { Suspense } from "react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -14,6 +12,7 @@ import { RippleTitle } from "@/components/ocean/ripple-title";
 import { Bubbles } from "@/components/ocean/sea-fx";
 import { ContactFooter } from "@/components/contact-footer";
 import { BackArrow } from "@/components/detail-parts";
+import { PageContent } from "@/components/page-content";
 import { GallerySkeleton } from "@/components/page-skeleton";
 import { fmt, getDictionary, hasLocale, localePath, type Locale } from "@/lib/i18n";
 import { languageAlternates, shareCard } from "@/lib/i18n/seo";
@@ -52,7 +51,7 @@ function GalleryTile({ tile, n, lang }: { tile: Tile; n: number; lang: Locale })
     <div className="mb-9 break-inside-avoid md:mb-11">
       <Parallax offset={DRIFT[n % DRIFT.length]}>
         <Reveal delay={(n % 3) * 0.06}>
-          <Link href={localePath(lang, `/activities/${slug}`)} id={photoIndex === 0 ? slug : undefined} className="group relative block scroll-mt-28 pb-6">
+          <Link href={localePath(lang, `/activities/${slug}`)} prefetch id={photoIndex === 0 ? slug : undefined} className="group relative block scroll-mt-28 pb-6">
             <GlassFrame tint className={shape}>
               {src ? (
                 <Image
@@ -158,13 +157,8 @@ async function GalleryContent({ params }: { params: PageProps<"/[lang]/activitie
 
 export default function ActivitiesGalleryPage({ params }: PageProps<"/[lang]/activities">) {
   return (
-    <>
-      <Suspense fallback={<GallerySkeleton />}>
-        <GalleryContent params={params} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <AutoTranslate />
-      </Suspense>
-    </>
+    <PageContent fallback={<GallerySkeleton />}>
+      <GalleryContent params={params} />
+    </PageContent>
   );
 }

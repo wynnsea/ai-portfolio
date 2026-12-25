@@ -358,6 +358,44 @@ html[data-intro="playing"] .ocean-canvas {
   opacity: 0;
 }
 
+/* Pindah halaman terbawa ombak (components/motion/wave-ride.ts). data-ride = isi halaman baru sudah terpasang tapi posisi
+   gulirnya belum benar */
+html[data-ride] :is(main, footer) {
+  opacity: 0;
+}
+.wave-foam {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  contain: strict;
+  pointer-events: none;
+}
+.wave-foam img {
+  position: absolute;
+  left: 0;
+  max-width: none;
+  opacity: 0.6;
+}
+.wave-foam img + img {
+  opacity: 0.3;
+}
+[data-sea="day"] .wave-foam img {
+  opacity: 0.88;
+}
+[data-sea="day"] .wave-foam img + img {
+  opacity: 0.45;
+}
+/* Kerangka halaman hanya untuk jaringan lambat */
+.page-wait {
+  animation: page-wait 0.5s ease-out 0.9s both;
+}
+@keyframes page-wait {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Overscroll (iOS/trackpad) dan warna bilah browser mengikuti laut, bukan putih */
 html:has([data-ocean]),
 html:has([data-ocean]) body {

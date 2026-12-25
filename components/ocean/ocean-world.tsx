@@ -153,6 +153,7 @@ export function OceanWorld({
         scene.pointer.ty = -((e.clientY / window.innerHeight) * 2 - 1);
       };
       const onChange = () => reduce.matches && drawStatic();
+      const onSurge = (e: Event) => scene.surge((e as CustomEvent<number>).detail);
       const onLost = (e: Event) => {
         e.preventDefault();
         cancelAnimationFrame(raf);
@@ -170,6 +171,7 @@ export function OceanWorld({
       window.addEventListener("pointermove", onPointer, { passive: true });
       window.addEventListener("scroll", onChange, { passive: true });
       window.addEventListener("ocean:redraw", onChange);
+      window.addEventListener("ocean:surge", onSurge);
       document.addEventListener("visibilitychange", onVisibility);
       reduce.addEventListener("change", start);
       canvas.addEventListener("webglcontextlost", onLost);
@@ -190,6 +192,7 @@ export function OceanWorld({
         window.removeEventListener("pointermove", onPointer);
         window.removeEventListener("scroll", onChange);
         window.removeEventListener("ocean:redraw", onChange);
+        window.removeEventListener("ocean:surge", onSurge);
         document.removeEventListener("visibilitychange", onVisibility);
         reduce.removeEventListener("change", start);
         canvas.removeEventListener("webglcontextlost", onLost);

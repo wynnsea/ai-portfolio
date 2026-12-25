@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { IdleLoops } from "@/components/motion/idle-loops";
 import { Parallax } from "@/components/motion/parallax";
 import { NotFoundContent } from "@/components/not-found-content";
 import { BOTTOM_Y } from "@/components/ocean/dive";
@@ -30,6 +31,7 @@ export default function NotFound() {
           <NotFoundContent />
         </div>
       </main>
+      <IdleLoops />
     </SiteChrome>
   );
 }

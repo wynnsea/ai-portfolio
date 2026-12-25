@@ -160,11 +160,14 @@ export function HomeSkeleton() {
   );
 }
 
-/** Kerangka halaman dalam: langsung di atas laut 3D, tanpa latar sendiri supaya tidak ada kilatan warna saat isi datang */
+/**
+ * Kerangka halaman dalam: langsung di atas laut 3D, tanpa latar sendiri supaya tidak ada kilatan warna saat isi datang. Biasanya
+ * isinya datang bersama ombak (wave-ride.ts), jadi kerangkanya baru memudar masuk kalau jaringannya lambat (`page-wait`).
+ */
 function SeaSkeleton({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   return (
-    <main aria-busy="true" aria-label={t.common.loading} className="sea-ink relative min-h-svh overflow-hidden">
+    <main aria-busy="true" aria-label={t.common.loading} className="page-wait sea-ink relative min-h-svh overflow-hidden">
       {children}
     </main>
   );

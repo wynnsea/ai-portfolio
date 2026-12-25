@@ -7,6 +7,8 @@
  * lain mulai langsung di dalam air; saat pindah halaman kamera berenang ke kedalaman halaman baru (travelTo). Kunjungan pertama
  * ke homepage dibuka dari arah sebaliknya: kamera naik dari dasar palung ke hero sambil menengadah ke cahaya (ascent.ts).
  *
+ * Di cakrawala hero ada pulau kecil berpohon kelapa (gambar WebP yang digambar shader latar, jadi ikut kabut dan pantulan air).
+ *
  * Penghuni dekat permukaan (y dunia, 1 = 1 m adegan; yang lebih dalam ada di deep-sea.ts):
  *   permukaan   lumba-lumba pemandu: muncul bernapas, lalu melompat (hero, jalurnya di leap.ts)
  *   0..−34      lumba-lumba pemandu berenang di sekitar kamera + satu keluarga lumba-lumba melintas, bola ikan sarden
@@ -25,6 +27,7 @@ import { AIR_Y, RIM_Y, TRAVEL, diveState, mixDive, riseState, smooth, sunAt, und
 import { gpuIdle, wait } from "@/components/ocean/gpu";
 import type { WaterUniforms } from "@/components/ocean/seabed";
 import { Swimmer } from "@/components/ocean/swimmer";
+import { loadTexture } from "@/components/ocean/texture";
 import { WHALE } from "@/components/ocean/whale";
 import { scrollTop } from "@/lib/scroll";
 
@@ -105,6 +108,9 @@ const WHALE_ARC = 0.011;
 /** Kedalamannya (y adegan, ±60–760 m): tidak menembus permukaan, dan masih kena sisa cahaya */
 const WHALE_ZONE = [-13, -46];
 
+/** Pulau kelapa: ukuran bingkai gambarnya (m) dan lebar satu ubinnya (piksel) */
+const ISLE = { wide: 30, high: 15, texels: 512 };
+
 /** Halaman yang berakhir di dasar palung: homepage dan 404 */
 const inTrench = (start: number | null) => start === null || start < RIM_Y;
 
@@ -155,7 +161,11 @@ export class OceanScene {
     uLightDir: { value: new THREE.Vector3(0, 1, 0) },
     uLamp: { value: 0 },
     uLampDir: { value: new THREE.Vector3(0, 0, -1) },
+    uIsle: { value: null as THREE.Texture | null },
+    uIsleAt: { value: new THREE.Vector4(0, 1, 1, 1) },
+    uIsleView: { value: new THREE.Vector2(0, 0) },
   };
+  private isle = loadTexture("/images/sea/island.webp").catch((err) => void console.warn("[ocean]", err));
   private sun = new THREE.DirectionalLight(0xffffff, 1);
   private hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 0.5);
   private lamp = new THREE.SpotLight(0xe2efff, 0, 60, 1.0, 1, 1);
@@ -219,6 +229,8 @@ export class OceanScene {
   /** Digambar sebagai satu momen diam (reduced motion) */
   private still = false;
   private burstAt = -100;
+  /** Arus sesaat yang menyeret kamera ke samping, dan arahnya */
+  private pull = { at: -100, dir: 1 };
   day = 0;
   dayTarget = 0;
   pointer = { x: 0, y: 0, tx: 0, ty: 0 };
@@ -369,6 +381,13 @@ export class OceanScene {
     if (gone()) return;
     if (this.start !== null && this.start < -50) await this.finish(gone);
     if (gone()) return;
+    this.isle.then((tex) => {
+      if (!tex || gone()) return;
+      this.renderer.initTexture(tex);
+      this.bgUniforms.uIsle.value = tex;
+    });
+    // Di homepage pulaunya langsung terlihat, jadi ditunggu sebentar
+    if (this.start === null) await Promise.race([this.isle, wait(2500)]);
     this.move(0, 0); // cahaya, kabut, dan pantulan ikut menentukan shadernya
     await this.warm(this.scene.children.filter((o) => !("isLight" in o) && o !== this.camera), gone);
     await gpuIdle(this.context);
@@ -419,6 +438,11 @@ export class OceanScene {
     // tengah. Jaraknya tetap supaya ukuran & tingginya pas di layar apa pun
     const dist = isTall(w, h) ? 20 : 12.5;
     this.stage.set(Math.max(0, this.halfW * dist - REACH - 0.75), 0, -dist);
+    // Pulau di cakrawala, di kanan judul; di layar tegak di atasnya
+    const far = isTall(w, h) ? 205 : 160;
+    const side = isTall(w, h) ? 0.4 : (Math.min(0.88 * w, 0.76 * w + 172) / w) * 2 - 1;
+    this.bgUniforms.uIsleAt.value.set(side * this.halfW * far, far, ISLE.wide / 2, ISLE.high);
+    this.bgUniforms.uIsleView.value.x = Math.log2((ISLE.texels / ISLE.wide) / (this.px / far)) - 0.4;
     this.measure();
   }
 
@@ -439,6 +463,12 @@ export class OceanScene {
     this.from = this.state;
     this.travel = 0;
     this.smoothScroll = -1;
+    this.burstAt = this.now;
+  }
+
+  /** Ombak pindah halaman lewat (wave-ride.ts): airnya ikut terseret, 1 = ke kiri layar */
+  surge(dir: number) {
+    this.pull = { at: this.now, dir };
     this.burstAt = this.now;
   }
 
@@ -676,6 +706,13 @@ export class OceanScene {
     const tilt = rise === null ? 0 : rise < 0 ? lerp(LOOK_OUT, LOOK_UP, sstep(0, -11, rise)) : LOOK_OUT * (1 - rise / AIR_Y);
     this.tilt = dt > 0 ? this.tilt + (tilt - this.tilt) * (1 - Math.exp(-dt * 5)) : tilt;
     cam.rotation.set(pitch + this.tilt + p.y * 0.012, -p.x * 0.02, 0);
+    // Arus dari ombak pindah halaman: menyeret cepat, kembalinya pelan; berangkat dan berhenti tanpa sentakan
+    const since = (t - this.pull.at) / 0.55;
+    if (since > 0 && since < 9) {
+      const drag = this.pull.dir * since * since * Math.exp(2 - 2 * since);
+      cam.position.x += drag * 0.95;
+      cam.rotation.z = drag * -0.04;
+    }
     cam.updateMatrixWorld();
 
     // Gelembung saat menembus permukaan ke bawah
@@ -739,6 +776,8 @@ export class OceanScene {
     u.uLightDir.value.copy(ld);
     u.uLamp.value = lamp;
     u.uLampDir.value.copy(this.lamp.target.position).normalize().applyQuaternion(cam.quaternion);
+    // Kalau gambarnya baru datang setelah lautnya tampil, pulaunya muncul pelan seperti kabut yang menipis
+    if (u.uIsle.value) u.uIsleView.value.y = this.live && !this.still ? Math.min(1, u.uIsleView.value.y + dt * 0.6) : 1;
 
     // ---------------- lumba-lumba & paus
     this.moveGuide(dt, t);
@@ -783,7 +822,8 @@ export class OceanScene {
     const below = this.travel < 1 ? st.camY - lerp(3, 40, leaving ? 0 : sstep(1, 0.8, this.travel)) : Infinity;
     this.deep?.update(
       { t, camY: st.camY, camZ: cam.position.z, half: this.halfW, px: this.px, lamp },
-      { trench: leaving ? this.fromTrench : inTrench(this.start), y: Math.min(st.floor, below) },
+      // Halaman 404 tidak punya footer kontak, jadi pasirnya kosong
+      { trench: leaving ? this.fromTrench : inTrench(this.start), y: Math.min(st.floor, below), written: this.start === null || this.start > RIM_Y },
     );
 
     this.still = false;
@@ -799,6 +839,7 @@ export class OceanScene {
     });
     this.envs.forEach((e) => e.dispose());
     this.pmrem.dispose();
+    this.bgUniforms.uIsle.value?.dispose();
     this.renderer.dispose();
   }
 }

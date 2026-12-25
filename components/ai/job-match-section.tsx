@@ -499,6 +499,7 @@ export function JobMatchSection() {
                               <li key={p.slug}>
                                 <Link
                                   href={href(`/projects/${p.slug}`)}
+                                  prefetch
                                   className="group flex items-center justify-between gap-4 rounded-xl bg-white/5 px-4 py-3 ring-1 ring-white/10 transition-colors hover:bg-white/10"
                                 >
                                   <span>
